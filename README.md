@@ -19,7 +19,7 @@ The local sample data is for preview only. Production uses the shared database a
 5. Under repository **Settings → Secrets and variables → Actions → Variables**, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. These are public frontend settings, not privileged credentials. Leave local `config.js` blank to retain the local sample preview.
 6. Under **Settings → Pages**, select **GitHub Actions** as the source. Run **Actions → Publish Friday Night → Run workflow** after configuring the variables.
 7. The workflow checks the code, builds `_site/` from the watch-list and admin assets, and publishes it. Its deployment output provides the actual website URL. Share that URL and the group code with the group.
-8. Verify sharing in two separate browsers: choose different names, use the group code, update a response in one browser, and refresh the other. Check series progress and the Watched view. A wrong group code must not load the list.
+8. Verify sharing in two separate browsers: enter the group code, then choose different names, update a response in one browser, and refresh the other. Check series progress and the Watched view. A wrong group code must not load the list.
 
 The build refuses missing backend configuration and rejects secret/service-role API keys and concatenated key lists. It accepts exactly one publishable key or legacy anon JWT. This deployment uses a publishable key; legacy API keys are disabled and the legacy signing key is revoked. Publishing a preview that only saves to one browser is intentionally blocked.
 
@@ -57,15 +57,15 @@ The live deployment has the metadata function and TMDB token connected. Line-by-
 - TV details automatically load seasons and episode names. Choose a season and check episodes for the group or your selected name; counts and the next group episode update as you go. Progress syncs across devices and survives archiving. Episode keys include the TMDB show ID, season, and episode number so title changes do not reset progress. Unmatched shows need **Find a match** first.
 - Everyone with the group code can choose any listed name and edit the list. Names are not separate authenticated accounts.
 - After successful entry, the group code is remembered in this browser across visits. Existing tab sessions are upgraded automatically after verification. Use **? → Forget this device’s name & code** to remove it. The separate admin password is still never saved.
-- The group code is kept in session storage for the tab; the selected name is remembered locally. Shared data refreshes every 30 seconds between interactions.
+- First-time visitors must verify the group code before names appear, then choose their name. Entry cannot be dismissed with Escape or a backdrop click. The list remains hidden until entry is complete. Shared data refreshes every 30 seconds between interactions.
 
 ## Admin and people
 
 Open https://vailveix.github.io/friday-night/admin/ and use the separate admin password. The group code does not grant admin access. Add a name to update the shared roster; names appear in both sign-in menus, response squares, and the tonight selector. Existing open watch lists receive additions on their next refresh. Names are unique regardless of capitalization, and adding a person leaves existing answers and watch history intact.
 
-The admin page also lets the host change the admin password. It keeps the password only in page memory, clears the input after sign-in, and signs out when reloaded. The database stores a password hash, never a plaintext password. No admin credential is included in published files. The name-only roster is public, as names were in the original site; votes and watch progress remain group-code protected.
+The admin page also lets the host change the admin password. It keeps the password only in page memory, clears the input after sign-in, and signs out when reloaded. The database stores a password hash, never a plaintext password. No admin credential is included in published files. The shared roster, votes, and watch progress are group-code protected. The roster helper is callable only inside the authorized database functions.
 
-For an existing installation, apply `supabase/admin-migration.sql` once. It keeps the existing group code, titles, votes, progress, and imported names. Initial admin setup or host recovery uses the commented hash-update statement at the end of that migration. Do not put real credentials in source control.
+For an existing installation, apply `supabase/admin-migration.sql` once. Installations that already ran it must also run `supabase/private-roster-migration.sql` to revoke the old public roster endpoint. It keeps the existing group code, titles, votes, progress, and imported names. Initial admin setup or host recovery uses the commented hash-update statement at the end of that migration. Do not put real credentials in source control.
 
 Verification includes `tests/admin-database.test.sql` inside a rolled-back transaction and `node tests/admin-browser-check.cjs "C:\Program Files\Google\Chrome\Application\chrome.exe"` with an isolated mock backend.
 

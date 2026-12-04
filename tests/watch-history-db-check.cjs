@@ -27,6 +27,10 @@ const file=name=>fs.readFileSync(path.join(root,name),'utf8');
   sql("insert into watch_private.votes(item_id,name,interest) values('00000000-0000-4000-8000-000000000001','Alex','hold');");
   sql("insert into watch_private.items(id,title,type,watched) values('88888888-8888-4888-8888-888888888888','Legacy watched fixture','movie',true);");
   for(const name of ['admin','personal-seen','watch-history'])sql(file('supabase/'+name+'-migration.sql'));
+  // Simulate the previous public-roster installation, then apply the upgrade twice.
+  sql('grant execute on function public.watch_people() to public, anon, authenticated;');
+  for(let n=0;n<2;n++)sql(file('supabase/private-roster-migration.sql'));
+  for(const role of ['anon','authenticated'])assert.equal(sql("select has_function_privilege('"+role+"','public.watch_people()','execute');"),'f');
   assert.equal(sql("select interest from watch_private.votes where item_id='00000000-0000-4000-8000-000000000001' and name='Alex';"),'hold','Migration changed a saved vote');
   assert.equal(sql("select watched and watched_at is null and watched_on is null and watched_attendees is null from watch_private.items where id='88888888-8888-4888-8888-888888888888';"),'t','Migration invented metadata for a legacy watch');
   sql("delete from watch_private.items where id='88888888-8888-4888-8888-888888888888';");

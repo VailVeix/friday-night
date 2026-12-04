@@ -14,13 +14,12 @@ order by ordinality on conflict do nothing;
 insert into watch_private.people(name)
 select distinct name from watch_private.votes order by name on conflict do nothing;
 
--- Names were already public in the website. This endpoint exposes names only.
+-- Internal roster helper. Browsers receive names only through the code-gated watch_api.
 create or replace function public.watch_people()
 returns jsonb language sql security definer set search_path = '' stable as $$
   select coalesce(jsonb_agg(name order by position),'[]'::jsonb) from watch_private.people;
 $$;
-revoke all on function public.watch_people() from public;
-grant execute on function public.watch_people() to anon, authenticated;
+revoke all on function public.watch_people() from public, anon, authenticated;
 
 create or replace function public.watch_admin(p_password text,p_action text,p_payload jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$

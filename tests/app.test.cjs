@@ -20,7 +20,15 @@ function harness(config={}, fetchImpl=async()=>{throw Error('Unexpected network 
   for(const [key,value] of Object.entries(saved.local||{}))localStorage.setItem(key,JSON.stringify(value));
   for(const [key,value] of Object.entries(saved.session||{}))sessionStorage.setItem(key,JSON.stringify(value));
   if(initialDemo)localStorage.setItem('friday-demo',JSON.stringify(initialDemo));
-  const fetch=(url,options)=>url.endsWith('/rpc/watch_people')?Promise.resolve({ok:true,json:async()=>roster}):fetchImpl(url,options);
+  const fetch=async(url,options)=>{
+    assert.ok(!url.endsWith('/rpc/watch_people'),'The roster must never be requested without a code');
+    const response=await fetchImpl(url,options);
+    if(response.ok&&JSON.parse(options.body).p_action==='list'){
+      const body=await response.json();
+      return {...response,json:async()=>({...body,people:body.people?.length?body.people:roster})};
+    }
+    return response;
+  };
   const context=vm.createContext({window:{WATCH_CONFIG:config},document:{querySelector:get,querySelectorAll:s=>s==='[data-type]'?tabs:s==='[data-view]'?views:[],hidden:false,activeElement:null},localStorage,sessionStorage,fetch,AbortSignal,structuredClone,crypto:globalThis.crypto,setInterval:()=>0,setTimeout:()=>0,clearTimeout:()=>{},Blob,URL,console});
   vm.runInContext(fs.readFileSync(path.join(root,'seed.js'),'utf8'),context);
   vm.runInContext(fs.readFileSync(path.join(root,'series.js'),'utf8'),context);
@@ -30,7 +38,11 @@ function harness(config={}, fetchImpl=async()=>{throw Error('Unexpected network 
   vm.runInContext(fs.readFileSync(path.join(root,'app.js'),'utf8'),context);
   const event=()=>({preventDefault(){},submitter:{disabled:false}});
   return {context,get,tabs,views,localStorage,sessionStorage,event,
-    async join(name,code=''){get('#name').value=name;get('#code').value=code;await get('#join-form').listeners.submit(event());},
+    async join(name,code=''){
+      await tick();
+      if(config.supabaseUrl&&!get('#code-label').hidden){get('#code').value=code;await get('#join-form').listeners.submit(event());}
+      if(!config.supabaseUrl||get('#code-label').hidden){get('#name').value=name;await get('#join-form').listeners.submit(event());}
+    },
     async vote(id,interest){const button={dataset:{vote:interest},disabled:false,closest:()=>({dataset:{id}}),hasAttribute:()=>false};await get('#grid').onclick({target:{closest:()=>button}});},
     async voteAction(id,attribute){const button={dataset:{},disabled:false,closest:()=>({dataset:{id}}),hasAttribute:value=>value===attribute};await get('#grid').onclick({target:{closest:()=>button}});},
     async seen(id){const button={dataset:{},disabled:false,closest:()=>({dataset:{id}}),hasAttribute:attribute=>attribute==='data-seen'};await get('#grid').onclick({target:{closest:()=>button}});},
@@ -224,6 +236,21 @@ test('group watches snapshot applied attendees and show the saved date and peopl
   assert.equal(h.data().items[0].watched_attendees,null,'No attendee selection must not imply everybody watched');
 });
 
+test('Watched cards show group watch dates instead of added dates, including undated legacy records and partial series',()=>{
+  const h=harness({},undefined,{items:[
+    {id:'dated',title:'Dated film',type:'movie',watched:true,watched_on:'2026-11-20',created_at:'2026-01-01'},
+    {id:'legacy',title:'Older watch',type:'movie',watched:true,created_at:'2026-01-01'},
+    {id:'series',title:'Partially watched series',type:'series',films:[['First film',2020]],watched:false,created_at:'2026-01-01'}
+  ],votes:[],people:[],progress:[{item_id:'series',name:'Group',film:'First film (2020)',watched_on:'2026-11-22'}]});
+  h.views.find(v=>v.dataset.view==='watched').onclick();
+  const cards=h.get('#grid').innerHTML;
+  assert.match(cards,/Watched <time datetime="2026-11-20">/);
+  assert.match(cards,/Watch date not recorded/);
+  assert.match(cards,/Last watched <time datetime="2026-11-22">/);
+  assert.ok(!cards.includes('added-date'));
+  assert.ok(!cards.includes('Added Jan'));
+});
+
 test('group checklist dates and attendee snapshots survive duplicate saves',async()=>{
   const h=harness();await h.join('Alex');const series=h.data().items.find(i=>i.title==='Alien');
   h.get('#attendees-main').onclick();h.get('#tonight-apply').onclick();await openCard(h,series.id);
@@ -412,8 +439,9 @@ test('admin-added people appear in both name menus, responses and attendance',as
     return {ok:true,json:async()=>body.p_action==='list'?{items:[{id:'test-title',title:'Movie',type:'movie',tmdb_id:1}],votes:[],people}:true};
   },null,people);
   await tick();
-  assert.ok(h.get('#name').innerHTML.includes('Jo &lt;friend&gt;'));assert.ok(h.get('#identity').innerHTML.includes('Jo &lt;friend&gt;'));
+  assert.ok(!h.get('#name').innerHTML.includes('Jo &lt;friend&gt;'));assert.ok(!h.get('#identity').innerHTML.includes('Jo &lt;friend&gt;'));
   await h.join('Jo <friend>','test-code');
+  assert.ok(h.get('#name').innerHTML.includes('Jo &lt;friend&gt;'));assert.ok(h.get('#identity').innerHTML.includes('Jo &lt;friend&gt;'));
   assert.ok(h.get('#grid').innerHTML.includes('aria-label="Jo &lt;friend&gt;: Not answered'));
   assert.ok(h.get('#attendees').innerHTML.includes('Jo &lt;friend&gt;'));
   await h.vote('test-title','interested');assert.equal(vote.name,'Jo <friend>');

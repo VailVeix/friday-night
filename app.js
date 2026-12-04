@@ -14,7 +14,8 @@
   let layout=read(localStorage,'friday-layout','list')==='grid'?'grid':'list';
   let showInitials=read(localStorage,'friday-show-initials',true)!==false;
   let name = read(localStorage, 'friday-name', '');
-  let names = ["Alex","Lyss","Julie","Blue","Ashe","Amanda","Emi","Wils","Michelle"];
+  let names = live?[]:["Alex","Lyss","Julie","Blue","Ashe","Amanda","Emi","Wils","Michelle"];
+  let groupAuthorized=!live, accessVersion=0;
   if(!live&&!names.includes(name))name='';
   let code = read(localStorage, 'friday-code', '') || read(sessionStorage, 'friday-code', '');
   const savedTonight=read(localStorage,'friday-tonight',[]);
@@ -29,23 +30,19 @@
   let toastTimer;
   let lookupTimer, lookupRequest=0, matchQueue=[], filmFilter='all', lookupSaving=false;
   let collections=[];
+  let visibleTitles=[],wheelTitles=[],wheelPick=null,wheelAngle=0,wheelTimer;
   const toast = message => {$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4500);};
   function persistDemo() {localStorage.setItem('friday-demo',JSON.stringify(data));}
   function rememberCode(){if(!live||!code)return;try{localStorage.setItem('friday-code',JSON.stringify(code));sessionStorage.removeItem('friday-code');}catch{try{sessionStorage.setItem('friday-code',JSON.stringify(code));}catch{}}}
   function persistTonight(){try{if(tonight)localStorage.setItem('friday-tonight',JSON.stringify(tonight));else localStorage.removeItem('friday-tonight');}catch{}}
   function updatePeople(people){
-    if(!Array.isArray(people)||!people.length||people.some(person=>typeof person!=='string'||!person.trim()||person.length>40))return;
+    if(!Array.isArray(people)||people.some(person=>typeof person!=='string'||!person.trim()||person.length>40))return;
     const selected=$('#name').value;
     names=[...new Set(people)];
     if(name&&!names.includes(name))name='';
     const options='<option value="">Choose your name</option>'+names.map(person=>`<option value="${escape(person)}">${escape(person)}</option>`).join('');
     $('#identity').innerHTML=options;$('#identity').value=name;
     $('#name').innerHTML=options;$('#name').value=names.includes(selected)?selected:name;
-  }
-  async function loadPeople(){
-    const response=await fetch(config.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/watch_people',{method:'POST',headers:{apikey:config.supabasePublishableKey,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(15000)});
-    if(!response.ok)return;
-    updatePeople(await response.json());render();
   }
   function initials(person){
     let length=1;
@@ -62,8 +59,9 @@
     return body;
   }
   async function load() {
-    if(live) {if(!code)return;data=await rpc('list');rememberCode();updatePeople(data.people);}
+    if(live) {if(!code)return;const version=accessVersion;const loaded=await rpc('list');if(version!==accessVersion)return;data=loaded;groupAuthorized=true;rememberCode();updatePeople(data.people);}
     else {
+      updatePeople(names);
       data=read(localStorage,'friday-demo',{items:structuredClone(window.WATCH_SEED),votes:[],people:[]});
       // Upgrade imported titles without resetting votes, watched flags, or additions.
       const reviewed=new Map(window.WATCH_SEED.map(item=>[item.id,item]));
@@ -152,8 +150,25 @@
     const attendees=Array.isArray(record?.watched_attendees)?record.watched_attendees:[];
     return `<small class="watch-details">${day?'Watched '+escape(day):'Watch date not recorded'}<br>${attendees.length?'With '+attendees.map(escape).join(', '):'Attendees not recorded'}${record?.watched_by?'<br>Marked by '+escape(record.watched_by):''}</small>`;
   }
+  function watchedCardDate(item){
+    const members=item.members||[item],ids=new Set(members.map(member=>member.id));
+    const records=[...members.filter(member=>member.watched),...(data.progress||[]).filter(record=>record.name==='Group'&&ids.has(record.item_id))];
+    const day=records.map(record=>record.watched_on).filter(value=>watchDay(value)).sort().at(-1);
+    return day?`<span class="watched-date">${item.members||!item.watched?'Last watched':'Watched'} <time datetime="${escape(day)}">${escape(watchDay(day))}</time></span>`:'<span class="watched-date">Watch date not recorded</span>';
+  }
   function groupProgressDetails(item,key){const record=(data.progress||[]).find(p=>p.item_id===item.id&&p.film===key&&p.name==='Group');return record?watchDetails(record):'';}
-  function join() {$('#name').value=name;$('#code').value=code;$('#code-label').hidden=!live;$('#join-error').textContent='';$('#join-dialog').showModal();}
+  function entryRequired(){return live&&(!groupAuthorized||!name);}
+  function join() {
+    const needsCode=live&&!groupAuthorized;
+    $('#name').value=name;$('#code').value=code;
+    $('#code-label').hidden=!needsCode;$('#code').disabled=!needsCode;$('#code').required=needsCode;
+    $('#name-label').hidden=needsCode;$('#name').disabled=needsCode;$('#name').required=!needsCode;
+    $('#join-title').textContent=needsCode?'Enter your group code':'Who’s watching?';
+    $('#join-description').textContent=needsCode?'Enter the code from your group host to continue.':'Choose your name. No account needed.';
+    $('#join-submit').textContent=needsCode?'Continue':'Let me in';
+    $('#join-error').textContent='';if(!$('#join-dialog').open)$('#join-dialog').showModal();
+    (needsCode?$('#code'):$('#name')).focus();
+  }
   function requireName() {if(!name){$('#identity').focus();toast('Choose your name at the top first.');return false;}if(live&&!code){join();return false;}return true;}
   function hasSeen(item){return item.members?item.members.some(hasSeen):!!name&&(data.seen||[]).some(s=>s.item_id===item.id&&s.name===name);}
   function buildCollections(){
@@ -171,13 +186,16 @@
   function posterUrl(item){return typeof item.poster_path==='string'&&/^\/[\w.-]+$/.test(item.poster_path)?'https://image.tmdb.org/t/p/w500'+item.poster_path:'';}
   function collectionCard(item){
     const poster=posterUrl(item);
-    return `<article class="card collection-card" data-id="${escape(item.id)}"><button type="button" class="poster ${poster?'':'fallback'}" data-open aria-label="Open ${escape(item.title)}" style="--poster-color:#ba02ee">${poster?`<img src="${poster}" alt="${escape(item.title)} collection" loading="lazy">`:'<span aria-hidden="true">M&amp;A</span>'}</button><div class="card-body"><h3><button class="title-link" data-open>${escape(item.title)}</button></h3><div class="meta"><span class="type-label">FILM SERIES</span><span>${item.members.length} films</span></div><button class="personal-seen" data-open>Choose a film</button><p class="description" title="${escape(displayOverview(item))}">${escape(displayOverview(item))}</p><div class="series-summary"><button class="series-progress-link" data-open>${completed(item,'Group')} of ${item.members.length} watched &middot; View films</button><p class="next-film">${escape(nextFilmLabel(item))}</p></div></div></article>`;
+    return `<article class="card collection-card" data-id="${escape(item.id)}"><button type="button" class="poster ${poster?'':'fallback'}" data-open aria-label="Open ${escape(item.title)}" style="--poster-color:#ba02ee">${poster?`<img src="${poster}" alt="${escape(item.title)} collection" loading="lazy">`:'<span aria-hidden="true">M&amp;A</span>'}</button><div class="card-body"><h3><button class="title-link" data-open>${escape(item.title)}</button></h3><div class="meta"><span class="type-label">FILM SERIES</span><span>${item.members.length} films</span>${view==='watched'?watchedCardDate(item):''}</div><button class="personal-seen" data-open>Choose a film</button><p class="description" title="${escape(displayOverview(item))}">${escape(displayOverview(item))}</p><div class="series-summary"><button class="series-progress-link" data-open>${completed(item,'Group')} of ${item.members.length} watched &middot; View films</button><p class="next-film">${escape(nextFilmLabel(item))}</p></div></div></article>`;
   }
   function voteEditActions(item,mine){return mine&&editingVote===item.id?'<div class="vote-edit-actions"><button type="button" class="secondary" data-cancel-vote>Cancel</button><button type="button" class="text-button" data-clear-vote>Clear response</button></div>':'';}
 
   function eligibleTonight(item){return tonight===null||!data.votes.some(v=>v.item_id===item.id&&(tonight.includes(v.name)?v.interest==='pass':v.interest==='hold'));}
   function matchesView(item){return view==='personal'?hasSeen(item):view==='watched'?item.watched||completed(item,'Group')>0:!item.watched;}
   function render() {
+    const locked=entryRequired();
+    $('main').hidden=locked;$('#identity').hidden=locked;
+    if(locked){visibleTitles=[];$('#spin-wheel').disabled=true;$('#grid').innerHTML='';$('#attendees').innerHTML='';return;}
     $('#identity').value=name;
     $('#filters-panel').className='filters-panel'+(filtersOpen?' is-open':'');
     $('#filters-toggle').setAttribute('aria-expanded',String(filtersOpen));
@@ -213,6 +231,9 @@
       visible.sort((a,b)=>Number(answered(a))-Number(answered(b)));
     }
     if(sort==='interest')visible.sort((a,b)=>assessment(b).score-assessment(a).score);
+    visibleTitles=visible;
+    $('#spin-wheel').disabled=!visible.length;
+    $('#spin-wheel').title=visible.length?'Pick randomly from the current filtered list':'No titles match your filters';
     $('#sample-notice').hidden=live||!data.votes.some(v=>v.sample);
     $('#tonight-status').hidden=!filteringTonight;
     $('#tonight-button').hidden=view!=='browse';
@@ -229,11 +250,53 @@
       const poster=typeof item.poster_path==='string'&&/^\/[\w.-]+$/.test(item.poster_path)?`https://image.tmdb.org/t/p/w500${item.poster_path}`:'';
       const imdb=/^tt\d+$/.test(item.imdb_id||'')?`<a href="https://www.imdb.com/title/${item.imdb_id}/" target="_blank" rel="noopener">IMDb ↗</a>`:'';
       const tmdb=Number.isInteger(Number(item.tmdb_id))&&Number(item.tmdb_id)>0?`<a href="https://www.themoviedb.org/${item.type==='series'?'collection':item.type==='tv'?'tv':'movie'}/${Number(item.tmdb_id)}" target="_blank" rel="noopener">TMDB ↗</a>`:'';
-      return `<article class="card ${item.members?'collection-card':''}" data-id="${escape(item.id)}"><button type="button" data-open aria-label="Open ${escape(item.title)}" class="poster ${poster?'':'fallback'}" style="--poster-color:${['#ba02ee','#4502ee','#ee02ab','#ba02ee','#4502ee'][index%5]}">${poster?`<img src="${poster}" alt="${escape(item.title)} poster" loading="lazy">`:`<span aria-hidden="true">${escape(item.title.slice(0,1).toUpperCase())}</span>`}</button><div class="card-body"><h3><button class="title-link" data-open>${escape(displayTitle(item))}</button></h3><div class="meta"><span class="type-label">${types[item.type]||'FILM'}</span>${item.year?`<span>${escape(item.year)}</span>`:''}${item.watched&&watchDay(item.watched_on)?'<span>Watched '+escape(watchDay(item.watched_on))+'</span>':''}${item.watched?'<span>Watched ✓</span>':''}${item.members?`<span>${item.members.length} films</span>`:`<span class="added-date">${dateLabel(item)}</span>`}</div>${item.members?'<button class="personal-seen" data-open>Choose a film</button>':`<button class="personal-seen" data-seen aria-pressed="${seen}" aria-label="${escape((seen?'Mark as not seen: ':'Mark as seen: ')+displayTitle(item)+(name?' for '+name:''))}" title="${escape(seen?'Seen by '+name+' — click to undo':name?'Mark as seen by '+name:'Choose your name first')}">${seen?'✓ Seen':'Mark as seen'}</button>`}${displayOverview(item)?`<p class="description">${escape(displayOverview(item))}</p>`:''}<div class="vote-controls response-panel" role="group" aria-label="Responses to ${escape(item.title)}"><div class="people-responses">${responsePeople.map(person=>votes.find(v=>v.name===person)||{name:person,interest:'unanswered'}).map(v=>`<span class="person-response response-${v.interest}" tabindex="0" role="img" aria-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}" data-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}">${escape(initials(v.name))}</span>`).join('')||'<span class="no-response">No responses yet</span>'}</div>${mine&&editingVote!==item.id?`<div class="saved-response response-${mine}"><span>Your pick: ${escape(voteLabels[mine])}</span><span aria-hidden="true">&middot;</span><button class="edit-response" aria-label="Edit your response" title="Edit your response" data-edit-vote>Edit</button><small class="vote-consequence">${escape(voteHints[mine])}</small></div>`:`<div class="response-buttons">${Object.entries(voteLabels).map(([value,label])=>`<button data-vote="${value}" title="${escape(voteHints[value])}" aria-pressed="${mine===value}">${label}</button>`).join('')}</div>`}${voteEditActions(item,mine)}</div><div class="series-summary">${films(item).length?`<button class="series-progress-link" data-open>${films(item).length} films &middot; ${completed(item,'Group')} watched &middot; View films</button><p class="next-film">${escape(nextFilmLabel(item))}</p>`: ''}</div></div></article>`;
+      return `<article class="card ${item.members?'collection-card':''}" data-id="${escape(item.id)}"><button type="button" data-open aria-label="Open ${escape(item.title)}" class="poster ${poster?'':'fallback'}" style="--poster-color:${['#ba02ee','#4502ee','#ee02ab','#ba02ee','#4502ee'][index%5]}">${poster?`<img src="${poster}" alt="${escape(item.title)} poster" loading="lazy">`:`<span aria-hidden="true">${escape(item.title.slice(0,1).toUpperCase())}</span>`}</button><div class="card-body"><h3><button class="title-link" data-open>${escape(displayTitle(item))}</button></h3><div class="meta"><span class="type-label">${types[item.type]||'FILM'}</span>${item.year?`<span>${escape(item.year)}</span>`:''}${view==='watched'||item.watched?watchedCardDate(item):''}${view==='watched'?'':`<span class="added-date">${dateLabel(item)}</span>`}</div>${item.members?'<button class="personal-seen" data-open>Choose a film</button>':`<button class="personal-seen" data-seen aria-pressed="${seen}" aria-label="${escape((seen?'Mark as not seen: ':'Mark as seen: ')+displayTitle(item)+(name?' for '+name:''))}" title="${escape(seen?'Seen by '+name+' — click to undo':name?'Mark as seen by '+name:'Choose your name first')}">${seen?'✓ Seen':'Mark as seen'}</button>`}${displayOverview(item)?`<p class="description">${escape(displayOverview(item))}</p>`:''}<div class="vote-controls response-panel" role="group" aria-label="Responses to ${escape(item.title)}"><div class="people-responses">${responsePeople.map(person=>votes.find(v=>v.name===person)||{name:person,interest:'unanswered'}).map(v=>`<span class="person-response response-${v.interest}" tabindex="0" role="img" aria-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}" data-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}">${escape(initials(v.name))}</span>`).join('')||'<span class="no-response">No responses yet</span>'}</div>${mine&&editingVote!==item.id?`<div class="saved-response response-${mine}"><span>Your pick: ${escape(voteLabels[mine])}</span><span aria-hidden="true">&middot;</span><button class="edit-response" aria-label="Edit your response" title="Edit your response" data-edit-vote>Edit</button><small class="vote-consequence">${escape(voteHints[mine])}</small></div>`:`<div class="response-buttons">${Object.entries(voteLabels).map(([value,label])=>`<button data-vote="${value}" title="${escape(voteHints[value])}" aria-pressed="${mine===value}">${label}</button>`).join('')}</div>`}${voteEditActions(item,mine)}</div><div class="series-summary">${films(item).length?`<button class="series-progress-link" data-open>${films(item).length} films &middot; ${completed(item,'Group')} watched &middot; View films</button><p class="next-film">${escape(nextFilmLabel(item))}</p>`: ''}</div></div></article>`;
     }).join('');
     $('#attendees').innerHTML=names.length?names.map(n=>`<label class="check-label"><input type="checkbox" value="${escape(n)}" ${draftTonight.includes(n)?'checked':''}>${escape(n)}</label>`).join(''):'<p>Your friends appear here once they join and vote.</p>';
     $('#tonight-button').textContent=tonight===null?'Who’s here tonight?':`Tonight: ${tonight.length} joining`;
   }
+  function drawWheel(){
+    const count=wheelTitles.length,step=360/count;
+    const point=angle=>{const radians=(angle-90)*Math.PI/180;return [200+190*Math.cos(radians),200+190*Math.sin(radians)];};
+    const colors=['#4502ee','#ba02ee','#8624bf','#ee02ab','#553a96','#a02975'];
+    $('#wheel-disc').innerHTML=wheelTitles.map((item,index)=>{
+      const start=point(index*step),end=point((index+1)*step),angle=(index+.5)*step;
+      const path=count===1?'<circle cx="200" cy="200" r="190" fill="#4502ee"/>':`<path d="M200 200 L${start.join(' ')} A190 190 0 ${step>180?1:0} 1 ${end.join(' ')} Z" fill="${colors[index%colors.length]}" stroke="#17151e" stroke-width="2"/>`;
+      const title=displayTitle(item),label=count>20?String(index+1):title.length>19?title.slice(0,18)+'…':title;
+      return `<g><title>${escape(title)}</title>${path}<text transform="rotate(${angle} 200 200) translate(200 76) rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="${count>20?12:count>12?11:14}" font-weight="600">${escape(label)}</text></g>`;
+    }).join('');
+    $('#wheel-entries').innerHTML=wheelTitles.map(item=>`<li>${escape(displayTitle(item))}</li>`).join('');
+    $('#wheel-summary').textContent=`${count} ${count===1?'title':'titles'} from your current list. Every title has an equal chance.`;
+  }
+  function spinWheel(){
+    if(!wheelTitles.length||$('#wheel-respin').disabled)return;
+    clearTimeout(wheelTimer);wheelPick=null;
+    $('#wheel-respin').disabled=true;$('#wheel-open').hidden=true;
+    $('#wheel-result').textContent='Spinning…';
+    // Rejection sampling avoids giving any slice a larger chance of winning.
+    const random=new Uint32Array(1),limit=Math.floor(4294967296/wheelTitles.length)*wheelTitles.length;
+    do{crypto.getRandomValues(random);}while(random[0]>=limit);
+    const index=random[0]%wheelTitles.length,step=360/wheelTitles.length;
+    const target=(360-(index+.5)*step)%360;
+    wheelAngle+=1800+(target-wheelAngle%360+360)%360;
+    const duration=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?80:4200;
+    $('#wheel-disc').style.transitionDuration=duration+'ms';
+    $('#wheel-disc').style.transform=`rotate(${wheelAngle}deg)`;
+    wheelTimer=setTimeout(()=>{
+      if(!$('#wheel-dialog').open)return;
+      wheelPick=wheelTitles[index];$('#wheel-result').textContent=displayTitle(wheelPick);
+      $('#wheel-respin').disabled=false;$('#wheel-open').hidden=false;
+    },duration);
+  }
+  $('#spin-wheel').onclick=()=>{
+    if(entryRequired()||!visibleTitles.length)return;
+    wheelTitles=[...visibleTitles];wheelPick=null;
+    drawWheel();$('#wheel-respin').disabled=false;
+    $('#wheel-dialog').showModal();spinWheel();
+  };
+  $('#wheel-respin').onclick=spinWheel;
+  $('#wheel-open').onclick=()=>{if(wheelPick){const item=wheelPick;$('#wheel-dialog').close();openDetail(item);}};
+  $('#wheel-dialog').addEventListener('close',()=>{if(!$('#wheel-dialog').open){clearTimeout(wheelTimer);wheelPick=null;}});
   function openAdd(item=null) {
     if(!requireName())return;
     clearTimeout(lookupTimer);lookupRequest++;
@@ -250,24 +313,36 @@
   }
   $('#join-form').addEventListener('submit',async event=>{
     event.preventDefault();const button=event.submitter||$('#join-form button[type="submit"]');button.disabled=true;$('#join-error').textContent='';
-    const oldCode=code;code=$('#code').value.trim();
-    try{if(live){data=await rpc('list');updatePeople(data.people);}name=$('#name').value.trim().replace(/\s+/g,' ');if(!name)throw new Error('Please enter a name.');localStorage.setItem('friday-name',JSON.stringify(name));rememberCode();if(!data.people.includes(name))data.people.push(name);$('#join-dialog').close();render();}
-    catch(error){code=oldCode;$('#join-error').textContent=error.message;}finally{button.disabled=false;}
+    const version=accessVersion;
+    try{
+      if(live&&!groupAuthorized){
+        code=$('#code').value.trim();if(!code)throw new Error('Please enter the group code.');
+        const loaded=await rpc('list');if(version!==accessVersion)return;
+        data=loaded;groupAuthorized=true;name='';updatePeople(data.people);rememberCode();join();return;
+      }
+      const selected=$('#name').value.trim().replace(/\s+/g,' ');
+      if(!selected||!names.includes(selected))throw new Error('Please choose your name.');
+      name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
+      if(!data.people.includes(name))data.people.push(name);$('#join-dialog').close();render();
+    }
+    catch(error){if(version===accessVersion)$('#join-error').textContent=error.message;}finally{button.disabled=false;}
   });
-  function forgetDevice(){localStorage.removeItem('friday-name');localStorage.removeItem('friday-code');sessionStorage.removeItem('friday-code');name='';code='';if(live)data={items:[],votes:[],people:[]};document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());render();}
+  function forgetDevice(){accessVersion++;localStorage.removeItem('friday-name');localStorage.removeItem('friday-code');sessionStorage.removeItem('friday-code');name='';code='';if(live){groupAuthorized=false;data={items:[],votes:[],people:[]};updatePeople([]);}document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());render();if(live)join();}
   $('#leave').onclick=forgetDevice;
   $('#forget-device').onclick=forgetDevice;
   $('#forget-device').hidden=!live;
   $('#identity').onchange=()=>{
     editingVote=null;
     const selected=$('#identity').value;
-    if(live&&!code){$('#name').value=selected;$('#code-label').hidden=false;$('#join-error').textContent='';$('#join-dialog').showModal();return;}
+    if(live&&!groupAuthorized){join();return;}
     name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
     if(name&&!data.people.includes(name))data.people.push(name);
     render();
+    if(entryRequired())join();
   };
   document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
   document.querySelectorAll('dialog').forEach(dialog=>{
+    if(dialog.id==='join-dialog')return;
     let startedOutside=false;
     const outside=event=>{const r=dialog.getBoundingClientRect();return event.target===dialog&&(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom);};
     dialog.addEventListener('pointerdown',event=>{startedOutside=outside(event);});
@@ -471,7 +546,7 @@
   }
   function detailResponses(item){
     const mine=data.votes.find(v=>v.item_id===item.id&&v.name===name)?.interest;
-    return `<section class="detail-responses"><h3>Your response${name?' · '+escape(name):''}</h3><div class="response-panel"><div class="response-buttons">${Object.entries(voteLabels).map(([value,label])=>`<button type="button" data-detail-vote="${value}" data-vote="${value}" title="${escape(voteHints[value])}" aria-pressed="${mine===value}">${label}</button>`).join('')}</div></div>${mine?'<button type="button" class="text-button" data-detail-clear>Clear response</button>':''}${item.members?'':`<button type="button" class="personal-seen" data-detail-seen aria-pressed="${hasSeen(item)}">${hasSeen(item)?'Seen — click to undo':'Mark as seen'}</button>`}</section>`;
+    return `<section class="detail-responses"><h3>Your response${name?' · '+escape(name):''}</h3><div class="response-panel"><div class="response-buttons" role="group" aria-label="Your response">${Object.entries(voteLabels).map(([value,label])=>`<button type="button" data-detail-vote="${value}" data-vote="${value}" title="${escape(voteHints[value])}" aria-pressed="${mine===value}">${label}</button>`).join('')}</div></div><div class="detail-response-actions">${mine?'<button type="button" class="text-button" data-detail-clear>Clear response</button>':''}${item.members?'':`<button type="button" class="personal-seen" data-detail-seen aria-pressed="${hasSeen(item)}">${hasSeen(item)?'Seen — click to undo':'Mark as seen'}</button>`}</div></section>`;
   }
   function renderDetail(){
     const item=findItem(detailId);if(!item)return;
@@ -549,9 +624,11 @@
   }
 
   $('#lookup-form').hidden=!live;
-  if(live)void loadPeople().catch(()=>{});
-  load().catch(e=>{toast(e.message);join();});
-  if(live&&!code)join();
+  $('#join-dialog').addEventListener('cancel',event=>{if(entryRequired())event.preventDefault();});
+  $('#join-dialog').addEventListener('close',()=>{if(entryRequired())join();});
+  render();
+  if(live)join();
+  load().then(()=>{if(live){if(entryRequired())join();else $('#join-dialog').close();}}).catch(e=>{groupAuthorized=false;name='';updatePeople([]);render();join();$('#join-error').textContent=e.message;});
   // Refresh between interactions; never repaint an open form or an active write.
   setInterval(async()=>{if(!live||!code||document.hidden||document.querySelector('dialog[open]')||syncing||document.activeElement?.closest('.card'))return;syncing=true;try{await load();}catch{}finally{syncing=false;}},30000);
 })();

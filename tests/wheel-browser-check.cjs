@@ -1,0 +1,92 @@
+// Optional real-browser smoke check: node tests/wheel-browser-check.cjs <chrome.exe path>
+const http=require('node:http');
+const fs=require('node:fs');
+const path=require('node:path');
+const {spawn}=require('node:child_process');
+const assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+const qa=path.join(root,'.qa');fs.mkdirSync(qa,{recursive:true});
+const people=['Alex','Michelle'];
+const data={items:[
+{id:'a',title:'Alpha',type:'movie',tmdb_id:1},
+{id:'b',title:'Blocked',type:'movie',tmdb_id:2},
+{id:'c',title:'Wait for absent friend',type:'movie',tmdb_id:3},
+{id:'d',title:'Delta <test>',type:'movie',tmdb_id:4},
+{id:'tv',title:'A TV show',type:'tv',tmdb_id:5}
+],people,votes:[{item_id:'b',name:'Alex',interest:'pass'},{item_id:'c',name:'Michelle',interest:'hold'}],progress:[],seen:[]};
+let publicRosterRequests=0,listRequests=0;
+const server=http.createServer(async(req,res)=>{
+  const requested=decodeURIComponent(req.url.split('?')[0]);
+  const json=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(body));};
+  if(requested==='/config.js'){res.setHeader('Content-Type','text/javascript');res.end('window.WATCH_CONFIG='+JSON.stringify({supabaseUrl:'http://'+req.headers.host,supabasePublishableKey:'sb_publishable_test'}));return;}
+  if(requested.startsWith('/rest/')||requested.startsWith('/functions/')){
+    let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw||'{}');
+    if(requested.endsWith('/watch_people')){publicRosterRequests++;return json(403,{});}
+    if(requested.endsWith('/metadata'))return json(200,null);
+    if(body.p_code!=='test-code')return json(400,{message:'Invalid group code'});
+    if(body.p_action==='list'){listRequests++;return json(200,data);}
+    return json(404,{});
+  }
+  const file=path.resolve(root,'.'+(requested==='/'?'/index.html':requested));
+  if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+  fs.readFile(file,(err,body)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html');res.end(body);});
+});
+let chrome,ws;
+(async()=>{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  chrome=spawn(process.argv[2]||'chrome',['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+path.join(qa,'chrome-wheel-profile'),'about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
+  const endpoint=await new Promise((resolve,reject)=>{let log='';const timer=setTimeout(()=>reject(Error('Chrome did not start: '+log)),20000);chrome.on('error',reject);chrome.stderr.on('data',chunk=>{log+=chunk;const match=log.match(/DevTools listening on (ws:\/\/[^\s]+)/);if(match){clearTimeout(timer);resolve(match[1]);}});});
+  const port=new URL(endpoint).port;
+  const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+  ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+  let id=0;const pending=new Map();const errors=[];
+  ws.onmessage=event=>{const message=JSON.parse(event.data);if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.text);if(message.id){const p=pending.get(message.id);pending.delete(message.id);message.error?p.reject(Error(JSON.stringify(message.error))):p.resolve(message.result);}};
+  const call=(method,params={})=>new Promise((resolve,reject)=>{const next=++id;pending.set(next,{resolve,reject});ws.send(JSON.stringify({id:next,method,params}));});
+  const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
+  const waitFor=async expression=>{for(let i=0;i<80;i++){if(await evaluate(expression))return;await new Promise(r=>setTimeout(r,100));}throw Error('Timed out waiting for '+expression);};
+  await call('Runtime.enable');await call('Page.enable');
+  await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+  const base='http://127.0.0.1:'+server.address().port;
+  await call('Page.navigate',{url:base});
+  await waitFor('document.querySelector("#join-dialog")?.open');
+  await evaluate('localStorage.clear();localStorage.setItem("friday-code",JSON.stringify("test-code"));localStorage.setItem("friday-name",JSON.stringify("Alex"));localStorage.setItem("friday-tonight",JSON.stringify(["Alex"]));location.reload()');
+  await waitFor('!document.querySelector("#join-dialog").open&&document.querySelectorAll(".card").length===3');
+  await evaluate('document.querySelector("[data-type=movie]").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".card").length'),2);
+  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await evaluate('crypto.getRandomValues=array=>{array[0]=0;return array;};document.querySelector("#spin-wheel").click()');
+  assert.equal(await evaluate('document.querySelector("#wheel-dialog").open'),true);
+  await waitFor('!document.querySelector("#wheel-respin").disabled');
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll("#wheel-entries li"),el=>el.textContent)'),['Alpha','Delta <test>']);
+  assert.equal(await evaluate('document.querySelector("#wheel-result").textContent'),'Alpha');
+  const angle=await evaluate('Number(document.querySelector("#wheel-disc").style.transform.match(/[0-9.]+/)[0])');
+  assert.equal(angle%360,270,'Winning slice aligns with the top pointer');
+  await evaluate('crypto.getRandomValues=array=>{array[0]=1;return array;};document.querySelector("#wheel-respin").click()');
+  await waitFor('!document.querySelector("#wheel-respin").disabled');
+  assert.equal(await evaluate('document.querySelector("#wheel-result").textContent'),'Delta <test>');
+  assert.equal(await evaluate('document.querySelectorAll("#wheel-entries test").length'),0);
+  await evaluate('document.querySelector("#wheel-open").click()');
+  assert.equal(await evaluate('document.querySelector("#detail-dialog").open'),true);
+  assert.equal(await evaluate('document.querySelector("#wheel-dialog").open'),false);
+  await evaluate('document.querySelector("#detail-dialog").close();document.querySelector("#search").value="Alpha";document.querySelector("#search").dispatchEvent(new Event("input"));document.querySelector("#spin-wheel").click()');
+  await waitFor('!document.querySelector("#wheel-respin").disabled');
+  assert.equal(await evaluate('document.querySelectorAll("#wheel-entries li").length'),1);
+  assert.equal(await evaluate('document.querySelector("#wheel-result").textContent'),'Alpha');
+  await evaluate('document.querySelector("#wheel-dialog").close();document.querySelector("#search").value="no matches";document.querySelector("#search").dispatchEvent(new Event("input"))');
+  assert.equal(await evaluate('document.querySelector("#spin-wheel").disabled'),true);
+  await evaluate('document.querySelector("#search").value="";document.querySelector("#search").dispatchEvent(new Event("input"));document.querySelector("#spin-wheel").click()');
+  await waitFor('!document.querySelector("#wheel-respin").disabled');
+  let shot=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(qa,'wheel-desktop.png'),Buffer.from(shot.data,'base64'));
+  await call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth&&document.querySelector("#wheel-dialog").scrollWidth<=document.querySelector("#wheel-dialog").clientWidth'),true);
+  shot=await call('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(qa,'wheel-mobile.png'),Buffer.from(shot.data,'base64'));
+  await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await evaluate('document.querySelector("#wheel-respin").click()');
+  assert.equal(await evaluate('document.querySelector("#wheel-respin").disabled'),true);
+  await evaluate('document.querySelector("#wheel-dialog").close()');
+  await new Promise(r=>setTimeout(r,4300));
+  assert.equal(await evaluate('document.querySelector("#wheel-dialog").open'),false);
+  assert.deepEqual(errors,[]);
+  console.log('PASS: filtered pool, attendance exclusions, wheel pointer alignment, respin, title details, one/zero titles, reduced motion, mobile layout, close during spin.');
+})().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{ws?.close();chrome?.kill();server.close();});

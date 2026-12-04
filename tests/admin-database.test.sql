@@ -22,7 +22,11 @@ begin
   exception when insufficient_privilege then null; end;
   result := public.watch_admin('admin-test-password-only','add_person','{"name":"  Admin   Verification  "}'::jsonb);
   if not result ? 'Admin Verification' then raise exception 'New person not returned'; end if;
-  if not public.watch_people() ? 'Admin Verification' then raise exception 'New person missing from public names'; end if;
+  begin
+    perform public.watch_people();
+    raise exception 'Roster exposed without group code';
+  exception when insufficient_privilege then null; end;
+  if not public.watch_admin('admin-test-password-only','list') ? 'Admin Verification' then raise exception 'New person missing from admin roster'; end if;
   if not (public.watch_api(group_code,'list')->'people') ? 'Admin Verification' then raise exception 'New person missing from watch list'; end if;
   begin
     perform public.watch_admin('admin-test-password-only','add_person','{"name":"admin verification"}'::jsonb);
