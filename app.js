@@ -305,8 +305,9 @@
     clearTimeout(wheelTimer);wheelPick=null;
     $('#wheel-respin').disabled=true;$('#wheel-open').hidden=true;
     $('#wheel-winner').hidden=true;
+    $('#wheel-result-label').hidden=true;
     $('#wheel-result').textContent='Spinning…';
-    $('#wheel-disc').closest('.wheel-stage').scrollIntoView({block:'nearest'});
+    $('#wheel-dialog').scrollTop=0;
     // Rejection sampling avoids giving any slice a larger chance of winning.
     const random=new Uint32Array(1),limit=Math.floor(4294967296/wheelTitles.length)*wheelTitles.length;
     do{crypto.getRandomValues(random);}while(random[0]>=limit);
@@ -319,6 +320,8 @@
     wheelTimer=setTimeout(()=>{
       if(!$('#wheel-dialog').open)return;
       wheelPick=wheelTitles[index];showWheelWinner(wheelPick);
+      $('#wheel-result-label').hidden=false;
+      $('#wheel-respin').textContent='Spin again';
       $('#wheel-respin').disabled=false;$('#wheel-open').hidden=false;
       $('#wheel-reveal').scrollIntoView({block:'nearest'});
     },duration);
@@ -326,8 +329,20 @@
   $('#spin-wheel').onclick=()=>{
     if(entryRequired()||!visibleTitles.length)return;
     wheelTitles=[...visibleTitles];wheelPick=null;
-    $('#wheel-dialog').showModal();
-    drawWheel();$('#wheel-respin').disabled=false;spinWheel();
+    clearTimeout(wheelTimer);
+    wheelAngle=0;
+    const disc=$('#wheel-disc'),dialog=$('#wheel-dialog'),spin=$('#wheel-respin');
+    disc.style.transitionDuration='0ms';
+    disc.style.transform='';
+    $('#wheel-result').textContent='';
+    $('#wheel-result-label').hidden=true;
+    $('#wheel-winner').hidden=true;
+    $('#wheel-open').hidden=true;
+    spin.textContent='Spin';
+    spin.disabled=false;
+    dialog.showModal();
+    dialog.scrollTop=0;
+    drawWheel();
   };
   $('#wheel-respin').onclick=spinWheel;
   $('#wheel-open').onclick=()=>{if(wheelPick){const item=wheelPick;$('#wheel-dialog').close();openDetail(item);}};

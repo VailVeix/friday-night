@@ -75,7 +75,6 @@ test('selected categories combine in the library and wheel until removed or rese
   h.context.matchMedia=()=>({matches:true});
   const disc=h.get('#wheel-disc');
   disc.style={};
-  disc.closest=()=>({scrollIntoView(){}});
   h.get('#spin-wheel').onclick();
   assert.equal(h.get('#wheel-entries').innerHTML,'<li>Alpha film</li><li>Beta series</li>');
   films.onclick();
@@ -99,13 +98,17 @@ test('wheel reveals the winning poster, synopsis and voter blocks after each spi
   h.context.crypto={getRandomValues:values=>{values[0]=index;return values;}};
   const disc=h.get('#wheel-disc'),winner=h.get('#wheel-winner');
   disc.style={};
-  disc.closest=()=>({scrollIntoView(){}});
   h.get('#wheel-reveal').scrollIntoView=()=>{};
   h.get('#spin-wheel').onclick();
   assert.equal(winner.hidden,true);
+  assert.equal(finishSpin,undefined);
+  assert.equal(disc.style.transform,'');
+  assert.equal(h.get('#wheel-respin').textContent,'Spin');
+  h.get('#wheel-respin').onclick();
   finishSpin();
   assert.equal(winner.hidden,false);
   assert.equal(h.get('#wheel-result').textContent,'Alpha');
+  assert.equal(h.get('#wheel-respin').textContent,'Spin again');
   assert.match(winner.innerHTML,/src="https:\/\/image\.tmdb\.org\/t\/p\/w500\/alpha\.jpg"/);
   assert.match(winner.innerHTML,/Alpha &lt;synopsis&gt;/);
   assert.match(winner.innerHTML,/person-response response-interested/);
