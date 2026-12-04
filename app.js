@@ -218,8 +218,7 @@
       return [item.title,item.original_title,...films(item).map(f=>f[0])].some(t=>t?.toLowerCase().includes(search))&&matchesView(item)&&(!filteringTonight||eligibleTonight(item));
     });
     const assessment = item => {
-      const ids=new Set(item.members?item.members.filter(i=>matchesView(i)&&(!filteringTonight||eligibleTonight(i))).map(i=>i.id):[item.id]);
-      const votes=data.votes.filter(v=>ids.has(v.item_id));
+      const votes=titleVotes(item,filteringTonight);
       const score=new Set(votes.filter(v=>['interested','hold'].includes(v.interest)&&(tonight===null||tonight.includes(v.name))).map(v=>v.name)).size;
       return {votes,score};
     };
@@ -250,21 +249,51 @@
       const poster=typeof item.poster_path==='string'&&/^\/[\w.-]+$/.test(item.poster_path)?`https://image.tmdb.org/t/p/w500${item.poster_path}`:'';
       const imdb=/^tt\d+$/.test(item.imdb_id||'')?`<a href="https://www.imdb.com/title/${item.imdb_id}/" target="_blank" rel="noopener">IMDb ↗</a>`:'';
       const tmdb=Number.isInteger(Number(item.tmdb_id))&&Number(item.tmdb_id)>0?`<a href="https://www.themoviedb.org/${item.type==='series'?'collection':item.type==='tv'?'tv':'movie'}/${Number(item.tmdb_id)}" target="_blank" rel="noopener">TMDB ↗</a>`:'';
-      return `<article class="card ${item.members?'collection-card':''}" data-id="${escape(item.id)}"><button type="button" data-open aria-label="Open ${escape(item.title)}" class="poster ${poster?'':'fallback'}" style="--poster-color:${['#ba02ee','#4502ee','#ee02ab','#ba02ee','#4502ee'][index%5]}">${poster?`<img src="${poster}" alt="${escape(item.title)} poster" loading="lazy">`:`<span aria-hidden="true">${escape(item.title.slice(0,1).toUpperCase())}</span>`}</button><div class="card-body"><h3><button class="title-link" data-open>${escape(displayTitle(item))}</button></h3><div class="meta"><span class="type-label">${types[item.type]||'FILM'}</span>${item.year?`<span>${escape(item.year)}</span>`:''}${view==='watched'||item.watched?watchedCardDate(item):''}${view==='watched'?'':`<span class="added-date">${dateLabel(item)}</span>`}</div>${item.members?'<button class="personal-seen" data-open>Choose a film</button>':`<button class="personal-seen" data-seen aria-pressed="${seen}" aria-label="${escape((seen?'Mark as not seen: ':'Mark as seen: ')+displayTitle(item)+(name?' for '+name:''))}" title="${escape(seen?'Seen by '+name+' — click to undo':name?'Mark as seen by '+name:'Choose your name first')}">${seen?'✓ Seen':'Mark as seen'}</button>`}${displayOverview(item)?`<p class="description">${escape(displayOverview(item))}</p>`:''}<div class="vote-controls response-panel" role="group" aria-label="Responses to ${escape(item.title)}"><div class="people-responses">${responsePeople.map(person=>votes.find(v=>v.name===person)||{name:person,interest:'unanswered'}).map(v=>`<span class="person-response response-${v.interest}" tabindex="0" role="img" aria-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}" data-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}">${escape(initials(v.name))}</span>`).join('')||'<span class="no-response">No responses yet</span>'}</div>${mine&&editingVote!==item.id?`<div class="saved-response response-${mine}"><span>Your pick: ${escape(voteLabels[mine])}</span><span aria-hidden="true">&middot;</span><button class="edit-response" aria-label="Edit your response" title="Edit your response" data-edit-vote>Edit</button><small class="vote-consequence">${escape(voteHints[mine])}</small></div>`:`<div class="response-buttons">${Object.entries(voteLabels).map(([value,label])=>`<button data-vote="${value}" title="${escape(voteHints[value])}" aria-pressed="${mine===value}">${label}</button>`).join('')}</div>`}${voteEditActions(item,mine)}</div><div class="series-summary">${films(item).length?`<button class="series-progress-link" data-open>${films(item).length} films &middot; ${completed(item,'Group')} watched &middot; View films</button><p class="next-film">${escape(nextFilmLabel(item))}</p>`: ''}</div></div></article>`;
+      return `<article class="card ${item.members?'collection-card':''}" data-id="${escape(item.id)}"><button type="button" data-open aria-label="Open ${escape(item.title)}" class="poster ${poster?'':'fallback'}" style="--poster-color:${['#ba02ee','#4502ee','#ee02ab','#ba02ee','#4502ee'][index%5]}">${poster?`<img src="${poster}" alt="${escape(item.title)} poster" loading="lazy">`:`<span aria-hidden="true">${escape(item.title.slice(0,1).toUpperCase())}</span>`}</button><div class="card-body"><h3><button class="title-link" data-open>${escape(displayTitle(item))}</button></h3><div class="meta"><span class="type-label">${types[item.type]||'FILM'}</span>${item.year?`<span>${escape(item.year)}</span>`:''}${view==='watched'||item.watched?watchedCardDate(item):''}${view==='watched'?'':`<span class="added-date">${dateLabel(item)}</span>`}</div>${item.members?'<button class="personal-seen" data-open>Choose a film</button>':`<button class="personal-seen" data-seen aria-pressed="${seen}" aria-label="${escape((seen?'Mark as not seen: ':'Mark as seen: ')+displayTitle(item)+(name?' for '+name:''))}" title="${escape(seen?'Seen by '+name+' — click to undo':name?'Mark as seen by '+name:'Choose your name first')}">${seen?'✓ Seen':'Mark as seen'}</button>`}${displayOverview(item)?`<p class="description">${escape(displayOverview(item))}</p>`:''}<div class="vote-controls response-panel" role="group" aria-label="Responses to ${escape(item.title)}">${responseBlocks(responsePeople,votes)}${mine&&editingVote!==item.id?`<div class="saved-response response-${mine}"><span>Your pick: ${escape(voteLabels[mine])}</span><span aria-hidden="true">&middot;</span><button class="edit-response" aria-label="Edit your response" title="Edit your response" data-edit-vote>Edit</button><small class="vote-consequence">${escape(voteHints[mine])}</small></div>`:`<div class="response-buttons">${Object.entries(voteLabels).map(([value,label])=>`<button data-vote="${value}" title="${escape(voteHints[value])}" aria-pressed="${mine===value}">${label}</button>`).join('')}</div>`}${voteEditActions(item,mine)}</div><div class="series-summary">${films(item).length?`<button class="series-progress-link" data-open>${films(item).length} films &middot; ${completed(item,'Group')} watched &middot; View films</button><p class="next-film">${escape(nextFilmLabel(item))}</p>`: ''}</div></div></article>`;
     }).join('');
     $('#attendees').innerHTML=names.length?names.map(n=>`<label class="check-label"><input type="checkbox" value="${escape(n)}" ${draftTonight.includes(n)?'checked':''}>${escape(n)}</label>`).join(''):'<p>Your friends appear here once they join and vote.</p>';
     $('#tonight-button').textContent=tonight===null?'Who’s here tonight?':`Tonight: ${tonight.length} joining`;
   }
+  function titleVotes(item,filteringTonight){
+    const ids=new Set(item.members?item.members.filter(i=>matchesView(i)&&(!filteringTonight||eligibleTonight(i))).map(i=>i.id):[item.id]);
+    return data.votes.filter(v=>ids.has(v.item_id));
+  }
+  function responseBlocks(responsePeople,votes){
+    return `<div class="people-responses">${responsePeople.map(person=>votes.find(v=>v.name===person)||{name:person,interest:'unanswered'}).map(v=>`<span class="person-response response-${v.interest}" tabindex="0" role="img" aria-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}" data-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}">${escape(initials(v.name))}</span>`).join('')||'<span class="no-response">No responses yet</span>'}</div>`;
+  }
+  function showWheelWinner(item){
+    const title=displayTitle(item),poster=posterUrl(item),overview=displayOverview(item);
+    const filteringTonight=view==='browse'&&tonight!==null;
+    const people=filteringTonight?names.filter(person=>tonight.includes(person)):names;
+    const details=$('#wheel-winner');
+    $('#wheel-result').textContent=title;
+    details.innerHTML=`<div class="wheel-winner-poster${poster?'':' fallback'}">${poster?`<img src="${poster}" alt="" width="112" height="168">`:`<span aria-hidden="true">${escape(title.slice(0,1).toUpperCase())}</span>`}</div>
+      ${overview?`<p class="wheel-winner-description">${escape(overview)}</p>`:''}
+      <div role="group" aria-label="Responses to ${escape(title)}">${responseBlocks(people,titleVotes(item,filteringTonight))}</div>`;
+    details.hidden=false;
+  }
   function drawWheel(){
     const count=wheelTitles.length,step=360/count;
+    const disc=$('#wheel-disc');
+    const fontSize=Math.min(14,340/count);
+    const maxLabelWidth=116;
     const point=angle=>{const radians=(angle-90)*Math.PI/180;return [200+190*Math.cos(radians),200+190*Math.sin(radians)];};
     const colors=['#4502ee','#ba02ee','#8624bf','#ee02ab','#553a96','#a02975'];
-    $('#wheel-disc').innerHTML=wheelTitles.map((item,index)=>{
+    disc.innerHTML=wheelTitles.map((item,index)=>{
       const start=point(index*step),end=point((index+1)*step),angle=(index+.5)*step;
       const path=count===1?'<circle cx="200" cy="200" r="190" fill="#4502ee"/>':`<path d="M200 200 L${start.join(' ')} A190 190 0 ${step>180?1:0} 1 ${end.join(' ')} Z" fill="${colors[index%colors.length]}" stroke="#17151e" stroke-width="2"/>`;
-      const title=displayTitle(item),label=count>20?String(index+1):title.length>19?title.slice(0,18)+'…':title;
-      return `<g><title>${escape(title)}</title>${path}<text transform="rotate(${angle} 200 200) translate(200 76) rotate(-90)" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="${count>20?12:count>12?11:14}" font-weight="600">${escape(label)}</text></g>`;
+      const title=escape(displayTitle(item));
+      const direction=angle>180?90:-90;
+      return `<g><title>${title}</title>${path}<text transform="rotate(${angle} 200 200) translate(200 76) rotate(${direction})" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="${fontSize}" font-weight="600">${title}</text></g>`;
     }).join('');
+    for(const label of disc.querySelectorAll('text')){
+      if(label.getComputedTextLength()<=maxLabelWidth)continue;
+      const characters=Array.from(label.textContent);
+      do{
+        characters.pop();
+        label.textContent=characters.join('').trimEnd()+'…';
+      }while(characters.length&&label.getComputedTextLength()>maxLabelWidth);
+    }
     $('#wheel-entries').innerHTML=wheelTitles.map(item=>`<li>${escape(displayTitle(item))}</li>`).join('');
     $('#wheel-summary').textContent=`${count} ${count===1?'title':'titles'} from your current list. Every title has an equal chance.`;
   }
@@ -272,7 +301,9 @@
     if(!wheelTitles.length||$('#wheel-respin').disabled)return;
     clearTimeout(wheelTimer);wheelPick=null;
     $('#wheel-respin').disabled=true;$('#wheel-open').hidden=true;
+    $('#wheel-winner').hidden=true;
     $('#wheel-result').textContent='Spinning…';
+    $('#wheel-disc').closest('.wheel-stage').scrollIntoView({block:'nearest'});
     // Rejection sampling avoids giving any slice a larger chance of winning.
     const random=new Uint32Array(1),limit=Math.floor(4294967296/wheelTitles.length)*wheelTitles.length;
     do{crypto.getRandomValues(random);}while(random[0]>=limit);
@@ -284,15 +315,16 @@
     $('#wheel-disc').style.transform=`rotate(${wheelAngle}deg)`;
     wheelTimer=setTimeout(()=>{
       if(!$('#wheel-dialog').open)return;
-      wheelPick=wheelTitles[index];$('#wheel-result').textContent=displayTitle(wheelPick);
+      wheelPick=wheelTitles[index];showWheelWinner(wheelPick);
       $('#wheel-respin').disabled=false;$('#wheel-open').hidden=false;
+      $('#wheel-reveal').scrollIntoView({block:'nearest'});
     },duration);
   }
   $('#spin-wheel').onclick=()=>{
     if(entryRequired()||!visibleTitles.length)return;
     wheelTitles=[...visibleTitles];wheelPick=null;
-    drawWheel();$('#wheel-respin').disabled=false;
-    $('#wheel-dialog').showModal();spinWheel();
+    $('#wheel-dialog').showModal();
+    drawWheel();$('#wheel-respin').disabled=false;spinWheel();
   };
   $('#wheel-respin').onclick=spinWheel;
   $('#wheel-open').onclick=()=>{if(wheelPick){const item=wheelPick;$('#wheel-dialog').close();openDetail(item);}};

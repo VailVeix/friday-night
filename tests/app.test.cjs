@@ -57,6 +57,38 @@ test('imports every nonempty CSV title into the correct category',()=>{
   assert.ok(items.some(i=>i.original_title==='rpdr s6'&&i.title.includes('Season 6')));assert.ok(items.some(i=>i.title==="The Emperor's New Groove"));
   assert.equal(h.get('#count').textContent,46);
 });
+test('wheel reveals the winning poster, synopsis and voter blocks after each spin',async()=>{
+  const items=[
+    {id:'a',title:'Alpha',type:'movie',poster_path:'/alpha.jpg',overview:'Alpha <synopsis>'},
+    {id:'b',title:'Beta',type:'movie'}
+  ];
+  const h=harness({},undefined,{items,people:['Alex'],votes:[{item_id:'a',name:'Alex',interest:'interested'}]});
+  await h.join('Alex');
+  let finishSpin,index=0;
+  h.context.setTimeout=callback=>{finishSpin=callback;};
+  h.context.matchMedia=()=>({matches:true});
+  h.context.crypto={getRandomValues:values=>{values[0]=index;return values;}};
+  const disc=h.get('#wheel-disc'),winner=h.get('#wheel-winner');
+  disc.style={};
+  disc.closest=()=>({scrollIntoView(){}});
+  h.get('#wheel-reveal').scrollIntoView=()=>{};
+  h.get('#spin-wheel').onclick();
+  assert.equal(winner.hidden,true);
+  finishSpin();
+  assert.equal(winner.hidden,false);
+  assert.equal(h.get('#wheel-result').textContent,'Alpha');
+  assert.match(winner.innerHTML,/src="https:\/\/image\.tmdb\.org\/t\/p\/w500\/alpha\.jpg"/);
+  assert.match(winner.innerHTML,/Alpha &lt;synopsis&gt;/);
+  assert.match(winner.innerHTML,/person-response response-interested/);
+  index=1;
+  h.get('#wheel-respin').onclick();
+  assert.equal(winner.hidden,true);
+  finishSpin();
+  assert.equal(h.get('#wheel-result').textContent,'Beta');
+  assert.match(winner.innerHTML,/wheel-winner-poster fallback/);
+  assert.match(winner.innerHTML,/person-response response-unanswered/);
+  assert.doesNotMatch(winner.innerHTML,/synopsis|<img/);
+});
 test('interest replaces the previous choice and clearing it is explicit',async()=>{
   const h=harness();await h.join('Alex');const id=h.context.window.WATCH_SEED[0].id;
   await h.vote(id,'hold');assert.equal(h.data().votes[0].interest,'hold');

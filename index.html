@@ -30,8 +30,11 @@
     <button type="button" class="close" data-close aria-label="Close">&times;</button>
     <p class="eyebrow">LET CHANCE CHOOSE</p><h2 id="wheel-title">Spin the wheel</h2><p id="wheel-summary" class="hint"></p>
     <div class="wheel-stage" aria-hidden="true"><span class="wheel-pointer"></span><svg id="wheel-disc" viewBox="0 0 400 400"></svg><span class="wheel-hub"></span></div>
-    <p class="wheel-result-label">Your pick</p><p id="wheel-result" class="wheel-result" role="status" aria-live="polite" aria-atomic="true"></p>
-    <div class="wheel-actions"><button id="wheel-respin" type="button" class="primary">Spin again</button><button id="wheel-open" type="button" class="secondary" hidden>View title</button></div>
+    <div id="wheel-reveal">
+      <p class="wheel-result-label">Your pick</p><p id="wheel-result" class="wheel-result" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div id="wheel-winner" hidden></div>
+      <div class="wheel-actions"><button id="wheel-respin" type="button" class="primary">Spin again</button><button id="wheel-open" type="button" class="secondary" hidden>View title</button></div>
+    </div>
     <details class="wheel-candidates"><summary>Titles on the wheel</summary><ol id="wheel-entries"></ol></details>
   </dialog>
   <dialog id="join-dialog" aria-labelledby="join-title" aria-describedby="join-description"><form id="join-form"><p class="eyebrow">TAKE YOUR SEAT</p><h2 id="join-title">Enter your group code</h2><p id="join-description">Enter the code from your group host to continue.</p><label id="code-label">Group code<input id="code" type="password" autocomplete="off" maxlength="100" placeholder="Ask the group host" required></label><label id="name-label" hidden>Your name<select id="name" disabled><option value="">Choose your name</option></select></label><p id="join-error" class="error" role="alert"></p><div class="join-actions"><button id="join-submit" class="primary" type="submit">Continue</button><button type="button" id="leave" class="text-button">Forget this device&#8217;s name &amp; code</button></div></form></dialog>
