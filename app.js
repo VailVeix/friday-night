@@ -5,6 +5,8 @@
   const config = window.WATCH_CONFIG || {};
   const live = !!(config.supabaseUrl && config.supabasePublishableKey);
   const types = {movie:'FILM',series:'FILM SERIES',tv:'TV SHOW'};
+  const categoryLabels={movie:'Films',series:'Film series',tv:'TV shows'};
+  const selectedCategories=new Set();
   const voteLabels = {hold:'★ Wait for me',interested:'Yes',idc:'Either way',pass:'Nope !'};
   const voteHints = {hold:'Keep this off tonight’s list when I’m absent.',interested:'I want to watch, but the group can watch without me.',idc:'I’m happy to watch; either choice works for me.',pass:'Hide this title when I’m joining tonight.'};
   const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,7 +22,7 @@
   let code = read(localStorage, 'friday-code', '') || read(sessionStorage, 'friday-code', '');
   const savedTonight=read(localStorage,'friday-tonight',[]);
   const savedAttendees=Array.isArray(savedTonight)?[...new Set(savedTonight.filter(person=>typeof person==='string'&&person.trim()&&person.length<=40))]:[];
-  let data = {items:[],votes:[],people:[]}, type = 'all', tonight = savedAttendees.length?savedAttendees:null, editing = null, results = [], syncing = false;
+  let data = {items:[],votes:[],people:[]}, tonight = savedAttendees.length?savedAttendees:null, editing = null, results = [], syncing = false;
   let draftTonight=[...savedAttendees];
   let editingVote=null;
   let view='browse', detailId=null, autoRunning=false, quickAdding=false, filtersOpen=false;
@@ -199,7 +201,8 @@
     $('#identity').value=name;
     $('#filters-panel').className='filters-panel'+(filtersOpen?' is-open':'');
     $('#filters-toggle').setAttribute('aria-expanded',String(filtersOpen));
-    $('#filters-toggle').textContent=type==='all'?'Filters':'Filters · '+({movie:'Films',series:'Film series',tv:'TV shows'})[type];
+    const categorySummary=selectedCategories.size>1?`${selectedCategories.size} types`:categoryLabels[[...selectedCategories][0]];
+    $('#filters-toggle').textContent=categorySummary?'Filters · '+categorySummary:'Filters';
     $('#grid').className='grid'+(layout==='grid'?' card-grid':'')+(showInitials?'':' hide-initials');
     $('#layout-list').setAttribute('aria-pressed',String(layout==='list'));
     $('#layout-grid').setAttribute('aria-pressed',String(layout==='grid'));
@@ -209,11 +212,11 @@
     const search=$('#search').value.toLowerCase().trim();
     const filteringTonight=view==='browse'&&tonight!==null;
     const responsePeople=filteringTonight?names.filter(person=>tonight.includes(person)):names;
-    const grouped=type!=='movie'&&view!=='personal';
+    const grouped=(!selectedCategories.size||selectedCategories.has('series'))&&view!=='personal';
     const memberIds=new Set(grouped?collections.flatMap(c=>c.members.map(i=>i.id)):[]);
     const library=[...data.items.filter(i=>!memberIds.has(i.id)),...(grouped?collections:[])];
     const visible=library.filter(item=>{
-      if(type!=='all'&&item.type!==type)return false;
+      if(selectedCategories.size&&!selectedCategories.has(item.type))return false;
       if(item.members)return item.members.some(member=>matchesView(member)&&(!filteringTonight||eligibleTonight(member))&&[item.title,member.title,member.original_title].some(t=>t?.toLowerCase().includes(search)));
       return [item.title,item.original_title,...films(item).map(f=>f[0])].some(t=>t?.toLowerCase().includes(search))&&matchesView(item)&&(!filteringTonight||eligibleTonight(item));
     });
@@ -381,7 +384,15 @@
     dialog.addEventListener('pointercancel',()=>{startedOutside=false;});
     dialog.addEventListener('click',event=>{if(startedOutside&&outside(event))dialog.close();startedOutside=false;});
   });
-  document.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{type=b.dataset.type;document.querySelectorAll('[data-type]').forEach(x=>x.setAttribute('aria-pressed',x===b));render();});
+  const categoryButtons=document.querySelectorAll('[data-type]');
+  categoryButtons.forEach(button=>button.onclick=()=>{
+    const category=button.dataset.type;
+    if(category==='all')selectedCategories.clear();
+    else if(selectedCategories.has(category))selectedCategories.delete(category);
+    else selectedCategories.add(category);
+    categoryButtons.forEach(option=>option.setAttribute('aria-pressed',String(option.dataset.type==='all'?!selectedCategories.size:selectedCategories.has(option.dataset.type))));
+    render();
+  });
   $('#search').addEventListener('input',render);
   $('#filters-toggle').onclick=()=>{filtersOpen=!filtersOpen;render();};
   function setLayout(value){layout=value;try{localStorage.setItem('friday-layout',JSON.stringify(value));}catch{}render();}

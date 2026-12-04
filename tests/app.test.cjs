@@ -57,6 +57,35 @@ test('imports every nonempty CSV title into the correct category',()=>{
   assert.ok(items.some(i=>i.original_title==='rpdr s6'&&i.title.includes('Season 6')));assert.ok(items.some(i=>i.title==="The Emperor's New Groove"));
   assert.equal(h.get('#count').textContent,46);
 });
+test('selected categories combine in the library and wheel until removed or reset',async()=>{
+  const items=[
+    {id:'a',title:'Alpha film',type:'movie'},
+    {id:'b',title:'Beta series',type:'series'},
+    {id:'c',title:'Gamma show',type:'tv'}
+  ];
+  const h=harness({},undefined,{items,people:['Alex'],votes:[]});
+  await h.join('Alex');
+  const [all,films,series,tv]=h.tabs;
+  films.onclick();
+  assert.equal(h.get('#count').textContent,1);
+  series.onclick();
+  assert.deepEqual(h.tabs.map(tab=>tab['aria-pressed']),['false','true','true','false']);
+  assert.equal(h.get('#count').textContent,2);
+  assert.doesNotMatch(h.get('#grid').innerHTML,/Gamma show/);
+  h.context.matchMedia=()=>({matches:true});
+  const disc=h.get('#wheel-disc');
+  disc.style={};
+  disc.closest=()=>({scrollIntoView(){}});
+  h.get('#spin-wheel').onclick();
+  assert.equal(h.get('#wheel-entries').innerHTML,'<li>Alpha film</li><li>Beta series</li>');
+  films.onclick();
+  assert.equal(h.get('#count').textContent,1);
+  tv.onclick();
+  assert.equal(h.get('#count').textContent,2);
+  all.onclick();
+  assert.equal(h.get('#count').textContent,3);
+  assert.deepEqual(h.tabs.map(tab=>tab['aria-pressed']),['true','false','false','false']);
+});
 test('wheel reveals the winning poster, synopsis and voter blocks after each spin',async()=>{
   const items=[
     {id:'a',title:'Alpha',type:'movie',poster_path:'/alpha.jpg',overview:'Alpha <synopsis>'},
