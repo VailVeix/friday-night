@@ -37,7 +37,7 @@
 }
 
 .predictions-cast-link,
-.predictions-group-jump {
+.predictions-jumps a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -49,7 +49,7 @@
 #predictions-load,
 .prediction-panel-head p,
 .prediction-save p,
-.group-ballot summary span {
+.sample-ballot-guide {
   color: var(--muted);
 }
 
@@ -69,8 +69,7 @@
 
 #predictions-board {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -82,8 +81,16 @@
   border-radius: 12px;
 }
 
-.predictions-group-jump {
-  display: none;
+.predictions-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+#predictions-ballot {
+  width: 100%;
+  max-width: 760px;
+  justify-self: center;
 }
 
 .prediction-panel-head {
@@ -108,8 +115,7 @@
   min-inline-size: 0;
 }
 
-.predictions-list,
-.group-predictions {
+.predictions-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -148,17 +154,12 @@
 
 .prediction-portrait {
   flex: none;
-  width: 42px;
-  height: 48px;
+  width: 90px;
+  height: 110px;
   border-radius: 6px;
   object-fit: cover;
   object-position: center 25%;
   background: #292433;
-}
-
-.group-predictions .prediction-portrait {
-  width: 32px;
-  height: 38px;
 }
 
 .prediction-queen input {
@@ -200,90 +201,78 @@
   flex: none;
 }
 
-#group-ballot-list {
-  padding: 0 12px 12px;
-  display: grid;
-  gap: 8px;
-}
-
 #sample-ballots{margin:0 16px 16px;border-top:1px solid var(--line)}
 #sample-ballots>summary{min-height:44px;padding:10px 0;cursor:pointer;color:#dbc6f7}
-#sample-ballot-list{display:grid;gap:8px}
+.sample-ballot-guide{margin:0 0 8px;font-size:14px}
 
-.group-ballot {
-  border: 1px solid #45414f;
+.ballot-scroll {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #212027;
 }
 
-.group-ballot summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 1em;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 10px;
-  cursor: pointer;
-  list-style: none;
-}
+#group-ballot-list { margin: 0 16px 16px; }
 
-.group-ballot summary::-webkit-details-marker {
-  display: none;
-}
-
-.group-ballot summary::after {
-  content: '+';
-  text-align: center;
-}
-
-.group-ballot[open] summary::after {
-  content: '−';
-}
-
-.group-ballot summary span {
-  font-size: 12px;
-}
-
-.group-ballot summary strong {
-  overflow-wrap: anywhere;
-}
-
-.group-predictions li {
-  display: grid;
-  grid-template-columns: 1.7em minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
-}
-
-.group-rank {
-  color: #d4baf5;
-  font-weight: 700;
+.ballot-table {
+  width: 100%;
+  border-spacing: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.ballot-table th,
+.ballot-table td {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+.ballot-table tr > :last-child { border-right: 0; }
+.ballot-table tbody tr:last-child > * { border-bottom: 0; }
+.ballot-table thead th { background: #24232b; }
+.ballot-table td { background: #1c1b22; }
+
+.ballot-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: clamp(160px, 44vw, 268px);
+  min-width: clamp(160px, 44vw, 268px);
+  text-align: left;
+}
+
+.ballot-table tbody th {
+  padding: 8px 12px;
+  background: #211f28;
+}
+
+.ballot-sort {
+  display: block;
+  width: 100%;
+  min-width: 100px;
+  min-height: 54px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: inherit;
+}
+
+.ballot-sort:focus-visible { outline-offset: -4px; }
+.ballot-sort:hover,
+.ballot-table th[aria-sort] { background: #342943; }
+.ballot-table th[aria-sort] .ballot-sort::after { content: ' ↑'; color: #d4baf5; }
+
+.ballot-rank {
+  min-width: 100px;
   text-align: center;
+  font-size: 20px;
+  font-weight: 750;
 }
 
-.group-answer {
-  border-radius: 5px;
-  padding: 2px 6px;
-  background: #37294a;
-  color: #efdcff;
-  font-size: 12px;
-}
-
-@media (max-width: 800px) {
-  #predictions-board {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .predictions-group-jump {
-    display: inline-flex;
-    justify-self: start;
-  }
-}
+.ballot-unranked { color: var(--muted); }
+.ballot-star { color: #e5c4ff; margin-left: 2px; }
 
 @media (max-width: 480px) {
   .predictions-heading {
@@ -300,4 +289,8 @@
   .prediction-save {
     padding-inline: 10px;
   }
+
+  .prediction-portrait { width: 64px; height: 80px; }
+  .ballot-table tbody th { padding: 6px 8px; }
+  .ballot-table th:first-child .prediction-queen-name { font-size: 14px; }
 }

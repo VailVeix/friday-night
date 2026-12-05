@@ -31,7 +31,23 @@
     </header>
     <p id="predictions-load" role="status">Loading predictions…</p>
     <div id="predictions-board" hidden>
-      <a class="predictions-group-jump" href="#group-ballots">See group ballots ↓</a>
+      <nav class="predictions-jumps" aria-label="Predictions sections">
+        <a href="#group-ballots">Compare group ballots</a>
+        <a href="#predictions-ballot">Edit your ballot</a>
+      </nav>
+      <section id="group-ballots" aria-labelledby="group-ballots-title">
+        <div class="prediction-panel-head">
+          <h2 id="group-ballots-title">Group ballots</h2>
+          <p id="group-ballot-count" role="status"></p>
+          <p id="group-ballot-guide" hidden>Select a voter to sort by their ranks. <strong>★</strong> means marked Bitch.</p>
+        </div>
+        <div id="group-ballot-list" class="ballot-scroll" role="region" aria-label="Group ballot comparison" tabindex="0" hidden></div>
+        <details id="sample-ballots">
+          <summary>Show 2 sample ballots</summary>
+          <p class="sample-ballot-guide">Select a voter to sort by their ranks. <strong>★</strong> means marked Bitch.</p>
+          <div id="sample-ballot-list" class="ballot-scroll" role="region" aria-label="Sample ballot comparison" tabindex="0"></div>
+        </details>
+      </section>
       <form id="predictions-ballot" aria-labelledby="your-ballot-title">
         <div class="prediction-panel-head">
           <h2 id="your-ballot-title">Your ballot</h2>
@@ -48,17 +64,6 @@
           <button id="save-predictions" type="submit" class="primary">Save ballot</button>
         </div>
       </form>
-      <section id="group-ballots" aria-labelledby="group-ballots-title">
-        <div class="prediction-panel-head">
-          <h2 id="group-ballots-title">Group ballots</h2>
-          <p id="group-ballot-count" role="status"></p>
-        </div>
-        <div id="group-ballot-list"></div>
-        <details id="sample-ballots">
-          <summary>Show 2 sample ballots</summary>
-          <div id="sample-ballot-list"></div>
-        </details>
-      </section>
     </div>
     <p class="predictions-photo-credit">Cast photos by MTV / World of Wonder, <a href="https://www.them.us/drag-race-season-19-meet-the-queens">via Them</a>.</p>
   </main>

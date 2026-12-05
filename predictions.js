@@ -46,12 +46,12 @@
     if(!Object.hasOwn(portraitIds,id))return label;
     const photo=node('img','','prediction-portrait');
     photo.alt='';
-    photo.width=42;
-    photo.height=48;
+    photo.width=90;
+    photo.height=110;
     photo.loading='lazy';
     photo.decoding='async';
     photo.addEventListener('error',()=>{photo.hidden=true;},{once:true});
-    photo.src=`https://www.them.us/media-library/${id}.jpg?id=${portraitIds[id]}&width=144`;
+    photo.src=`https://www.them.us/media-library/${id}.jpg?id=${portraitIds[id]}&width=240`;
     label.prepend(photo);
     return label;
   }
@@ -100,37 +100,65 @@
     $('#group-ballot-count').textContent=submitted.length
       ? `${submitted.length} ${submitted.length===1?'ballot':'ballots'} saved`
       : 'Saved rankings and guesses will show up here.';
+    $('#group-ballot-guide').hidden=!submitted.length;
     renderBallots($('#group-ballot-list'),submitted);
   }
 
   function renderBallots(list,entries){
-    const existing=list.querySelector('details');
-    const opened=new Set([...list.querySelectorAll('details[open]')].map(card=>card.dataset.person));
-    const firstOther=entries.find(ballot=>ballot.name!==person)||entries[0];
-    const queens=new Map(cast.map(queen=>[queen.id,queen]));
-    list.replaceChildren(...entries.map(ballot=>{
-      const card=node('details','','group-ballot');
-      card.dataset.person=ballot.name;
-      card.open=existing?opened.has(ballot.name):ballot===firstOther;
-      const ranked=ballot.ranking.flatMap((queen,index)=>queen?[[queen,index+1]]:[]);
-      const guessed=Object.keys(ballot.guesses).filter(queen=>ballot.guesses[queen]===true);
-      const summary=node('summary');
-      summary.append(node('strong',ballot.name===person?`${ballot.name} (you)`:ballot.name));
-      summary.append(node('span',`${ranked.length} ranked · ${bitchCount(guessed.length)}`));
+    list.hidden=!entries.length;
+    if(!entries.length){list.replaceChildren();return;}
 
-      const unranked=guessed.filter(queen=>!ballot.ranking.includes(queen)).map(queen=>[queen,null]);
-      const results=node('ul','','group-predictions');
-      for(const [queen,rank] of [...ranked,...unranked]){
-        const row=node('li');
-        const rankLabel=node('span',rank===null?'–':String(rank),'group-rank');
-        rankLabel.setAttribute('aria-label',rank===null?'Unranked':'Rank '+rank);
-        row.append(rankLabel,queenLabel('span',queens.get(queen)||{id:queen,name:queen}));
-        if(guessed.includes(queen))row.append(node('span','Bitch','group-answer'));
-        results.append(row);
-      }
-      card.append(summary,results);
-      return card;
-    }));
+    const table=node('table','','ballot-table');
+    table.append(node('caption',list.getAttribute('aria-label'),'sr-only'));
+    const header=table.createTHead().insertRow();
+    const body=table.createTBody();
+    const columns=[null,...entries];
+    const ranks=entries.map(ballot=>new Map(ballot.ranking.map((id,index)=>[id,index+1])));
+    const rows=cast.map(queen=>{
+      const row=node('tr');
+      const name=node('th');
+      name.scope='row';
+      name.append(queenLabel('span',queen));
+      row.append(name);
+      entries.forEach((ballot,index)=>{
+        const rank=ranks[index].get(queen.id);
+        const cell=node('td',rank??'–',rank?'ballot-rank':'ballot-rank ballot-unranked');
+        if(ballot.guesses[queen.id]===true){
+          const star=node('span','★','ballot-star');
+          star.setAttribute('aria-hidden','true');
+          cell.append(star,node('span',', marked Bitch','sr-only'));
+        }
+        row.append(cell);
+      });
+      return {id:queen.id,row};
+    });
+
+    function sortRows(index){
+      const voter=columns[index];
+      const order=ranks[index-1];
+      const unranked=cast.length+1;
+      const sorted=order?[...rows].sort((a,b)=>(order.get(a.id)??unranked)-(order.get(b.id)??unranked)):rows;
+      list.dataset.sortVoter=voter?.name||'';
+      for(const cell of header.cells)cell.removeAttribute('aria-sort');
+      header.cells[index].setAttribute('aria-sort','ascending');
+      body.append(...sorted.map(entry=>entry.row));
+    }
+
+    columns.forEach((voter,index)=>{
+      const cell=node('th');
+      const label=voter?(voter.name===person?`${voter.name} (you)`:voter.name):'Queen';
+      const button=node('button',label,'ballot-sort');
+      button.type='button';
+      button.setAttribute('aria-label',voter?`Sort by ${voter.name}’s ranks`:'Sort queens alphabetically');
+      button.addEventListener('click',()=>sortRows(index));
+      cell.scope='col';
+      cell.append(button);
+      header.append(cell);
+    });
+    sortRows(Math.max(0,columns.findIndex(voter=>voter?.name===list.dataset.sortVoter)));
+    const scrollLeft=list.scrollLeft;
+    list.replaceChildren(table);
+    list.scrollLeft=scrollLeft;
   }
 
   function openBallot(){
