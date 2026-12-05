@@ -16,7 +16,7 @@
   };
   const code=session.code(),person=session.name();
   let cast=[],ballots=[],ranking=[],guesses={},dirty=false;
-  const bitchCount=count=>`${count} ${count===1?'bitch':'bitches'}`;
+  const bitchCount=count=>count===0?'no bitches':`${count} ${count===1?'bitch':'bitches'}`;
 
   async function api(action,payload={}){
     const response=await fetch(config.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/predictions_board',{
