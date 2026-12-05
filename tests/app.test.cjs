@@ -238,6 +238,27 @@ test('applying attendees ranks eligible titles by interest and allows a saved so
   assert.equal(reload.get('#sort').value,'title','A new visit retains the user override');
 });
 
+test('group interest ranks by how many people answered before how many said yes or wait',async()=>{
+  const items=['one-wait','two-yes','two-mixed','three-mixed'].map(id=>({id,title:id,type:'movie'}));
+  const votes=[
+    {item_id:'one-wait',name:'Alex',interest:'hold'},
+    {item_id:'two-yes',name:'Alex',interest:'interested'},
+    {item_id:'two-yes',name:'Lyss',interest:'interested'},
+    {item_id:'two-mixed',name:'Alex',interest:'interested'},
+    {item_id:'two-mixed',name:'Lyss',interest:'idc'},
+    {item_id:'three-mixed',name:'Alex',interest:'interested'},
+    {item_id:'three-mixed',name:'Lyss',interest:'idc'},
+    {item_id:'three-mixed',name:'Julie',interest:'pass'}
+  ];
+  const h=harness({},undefined,{items,votes,people:['Alex','Lyss','Julie']});
+  await h.join('Alex');
+  h.get('#sort').value='interest';h.get('#sort').listeners.change();
+  const order=()=>Array.from(h.get('#grid').innerHTML.matchAll(/data-id="([^"]+)"/g),match=>match[1]);
+  assert.deepEqual(order(),['three-mixed','two-yes','two-mixed','one-wait']);
+  h.get('#attendees').querySelectorAll=()=>[{value:'Alex'},{value:'Lyss'}];h.get('#attendees').onchange();h.get('#tonight-apply').onclick();
+  assert.equal(order()[0],'two-yes');
+  assert.equal(order().at(-1),'one-wait');
+});
 test('vote labels explain attendance and saved picks have a text Edit control',async()=>{
   const h=harness();await h.join('Alex');const id=h.context.window.WATCH_SEED[0].id;
   assert.match(h.get('#grid').innerHTML,/★ Wait for me/);assert.match(h.get('#grid').innerHTML,/Either way/);

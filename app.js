@@ -243,18 +243,21 @@
       if(item.members)return item.members.some(member=>matchesView(member)&&(!filteringTonight||eligibleTonight(member))&&[item.title,member.title,member.original_title].some(t=>t?.toLowerCase().includes(search)));
       return [item.title,item.original_title,...films(item).map(f=>f[0])].some(t=>t?.toLowerCase().includes(search))&&matchesView(item)&&(!filteringTonight||eligibleTonight(item));
     });
-    const assessment = item => {
-      const votes=titleVotes(item,filteringTonight);
-      const score=new Set(votes.filter(v=>['interested','hold'].includes(v.interest)&&(tonight===null||tonight.includes(v.name))).map(v=>v.name)).size;
-      return {votes,score};
-    };
     const sort=$('#sort').value;
     visible.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):['oldest','unanswered'].includes(sort)?addedOrder(a)-addedOrder(b):addedOrder(b)-addedOrder(a));
     if(sort==='unanswered'){
       const answered=item=>item.members?item.members.every(i=>responded.has(i.id)):responded.has(item.id);
       visible.sort((a,b)=>Number(answered(a))-Number(answered(b)));
     }
-    if(sort==='interest')visible.sort((a,b)=>assessment(b).score-assessment(a).score);
+    if(sort==='interest'){
+      const interest=new Map(visible.map(item=>{
+        const votes=titleVotes(item,filteringTonight).filter(v=>!filteringTonight||tonight.includes(v.name));
+        const respondents=new Set(votes.map(v=>v.name)).size;
+        const positive=new Set(votes.filter(v=>v.interest==='interested'||v.interest==='hold').map(v=>v.name)).size;
+        return [item,{respondents,positive}];
+      }));
+      visible.sort((a,b)=>interest.get(b).respondents-interest.get(a).respondents||interest.get(b).positive-interest.get(a).positive);
+    }
     visibleTitles=visible;
     $('#spin-wheel').hidden=pendingOnly;
     $('#spin-wheel').disabled=!visible.length;
@@ -269,7 +272,7 @@
     $('#count').textContent=visible.length;$('#count').hidden=view!=='browse';$('#empty').hidden=!!visible.length;
     $('#grid').innerHTML=visible.map((item,index)=>{
       if(item.members)return collectionCard(item);
-      const {votes}=assessment(item), mine=votes.find(v=>v.name===name)?.interest;
+      const votes=titleVotes(item,filteringTonight), mine=votes.find(v=>v.name===name)?.interest;
       const seen=hasSeen(item);
       const holds=votes.filter(v=>v.interest==='hold').map(v=>v.name), interested=votes.filter(v=>v.interest==='interested').map(v=>v.name), passes=votes.filter(v=>v.interest==='pass').map(v=>v.name);
       const poster=typeof item.poster_path==='string'&&/^\/[\w.-]+$/.test(item.poster_path)?`https://image.tmdb.org/t/p/w500${item.poster_path}`:'';
