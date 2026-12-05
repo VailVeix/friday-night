@@ -12,7 +12,7 @@
   <main class="admin-main">
     <section id="login-panel" class="admin-panel" aria-labelledby="login-title">
       <p class="eyebrow">ADMIN</p><h1 id="login-title">Your guest list.</h1>
-      <p class="intro">Sign in to add people to Friday Night.</p>
+      <p class="intro">Sign in to manage the Friday Night roster.</p>
       <form id="admin-login">
         <label for="admin-password">Admin password</label>
         <input id="admin-password" name="password" type="password" autocomplete="current-password" required maxlength="72">
@@ -40,5 +40,16 @@
       </details>
     </section>
   </main>
+  <dialog id="delete-person-dialog" aria-labelledby="delete-person-title" aria-describedby="delete-person-description">
+    <h2 id="delete-person-title">Delete user</h2>
+    <p id="delete-person-description"></p>
+    <form id="delete-person">
+      <p id="delete-person-error" class="error" role="alert"></p>
+      <div class="admin-delete-actions">
+        <button id="cancel-delete-person" type="button" class="secondary" autofocus>Cancel</button>
+        <button type="submit" class="secondary admin-delete">Delete user</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

@@ -44,6 +44,14 @@
     const selected=$('#name').value;
     names=[...new Set(people)];
     if(name&&!names.includes(name))name='';
+    if(live&&tonight){
+      const activeAttendees=tonight.filter(person=>names.includes(person));
+      if(activeAttendees.length!==tonight.length){
+        tonight=activeAttendees.length?activeAttendees:null;
+        persistTonight();
+      }
+    }
+    if(live)draftTonight=draftTonight.filter(person=>names.includes(person));
     const options='<option value="">Choose your name</option>'+names.map(person=>`<option value="${escape(person)}">${escape(person)}</option>`).join('');
     $('#identity').innerHTML=options;$('#identity').value=name;
     $('#name').innerHTML=options;$('#name').value=names.includes(selected)?selected:name;
@@ -66,7 +74,18 @@
     return body;
   }
   async function load() {
-    if(live) {if(!code)return;const version=accessVersion;const loaded=await rpc('list');if(version!==accessVersion)return;data=loaded;groupAuthorized=true;rememberCode();updatePeople(data.people);}
+    if(live) {
+      if(!code)return;
+      const version=accessVersion,previousName=name;
+      const loaded=await rpc('list');
+      if(version!==accessVersion)return;
+      data=loaded;groupAuthorized=true;rememberCode();updatePeople(data.people);
+      if(previousName&&!name){
+        localStorage.removeItem('friday-name');
+        document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+        join();
+      }
+    }
     else {
       updatePeople(names);
       data=read(localStorage,'friday-demo',{items:structuredClone(window.WATCH_SEED),votes:[],people:[]});

@@ -545,6 +545,21 @@ test('wrong code keeps the join dialog open without saving credentials',async()=
   await h.join('Alex','wrong-long-group-code');assert.equal(h.get('#join-dialog').open,true);assert.equal(h.sessionStorage.getItem('friday-code'),null);assert.equal(h.localStorage.getItem('friday-code'),null);assert.match(h.get('#join-error').textContent,/didn’t work/);
 });
 
+test('a roster refresh clears a deleted name from the current sign-in and attendance',async()=>{
+  const config={supabaseUrl:'https://example.supabase.co',supabasePublishableKey:'public'};
+  let people=['Alex','Lyss'];
+  const h=harness(config,async()=>({ok:true,json:async()=>({items:[],votes:[],people})}),null,undefined,{
+    local:{'friday-code':'saved-group-code','friday-name':'Alex','friday-tonight':['Alex','Lyss']}
+  });
+  await tick();
+  assert.equal(h.get('main').hidden,false);
+  people=['Lyss'];
+  await h.get('#refresh').onclick();
+  assert.equal(h.get('main').hidden,true);
+  assert.equal(h.get('#join-dialog').open,true);
+  assert.equal(h.localStorage.getItem('friday-name'),null);
+  assert.deepEqual(JSON.parse(h.localStorage.getItem('friday-tonight')),['Lyss']);
+});
 test('a temporary network failure keeps the saved sign-in and offers a retry',async()=>{
   const config={supabaseUrl:'https://example.supabase.co',supabasePublishableKey:'public'};
   let requests=0;
