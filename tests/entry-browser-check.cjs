@@ -8,7 +8,11 @@ const root=path.resolve(__dirname,'..');
 const qa=path.join(root,'.qa');fs.mkdirSync(qa,{recursive:true});
 const people=['Alex','Michelle'];
 const data={watch_details_version:2,items:[{id:'tv-test',title:'A test show',type:'tv',tmdb_id:42,year:'2020',created_at:'2020-01-01',watched:false}],people,votes:[{item_id:'tv-test',name:'Alex',interest:'hold'}],progress:[],seen:[]};
-const pizzaOrders=[{id:'11111111-1111-4111-8111-111111111111',restaurant:'Test pizza shop',ordered_on:'2026-12-04',total_cents:4000,reviews:[],items:[]}];
+const pizzaReviews=[{name:'Michelle',rating:5,notes:'Loved it'},{name:'Removed person',rating:1,notes:'Old review'}];
+const pizzaOrders=[{
+  id:'11111111-1111-4111-8111-111111111111',restaurant:'Test pizza shop',ordered_on:'2026-12-04',total_cents:4000,
+  reviews:pizzaReviews,items:[{id:'pizza-fixture',label:'Cheese pizza',reviews:pizzaReviews}]
+}];
 let pizzaDeletes=0;
 let publicRosterRequests=0,listRequests=0;
 const server=http.createServer(async(req,res)=>{
@@ -122,6 +126,8 @@ let chrome,ws;
     await evaluate('document.querySelector("#name").value="Alex";document.querySelector("#join-submit").click()');
     await waitFor(`location.pathname==='/${destination}.html'&&document.querySelector('${ready}')?.hidden===false`);
     if(destination==='pizza'){
+      assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".pizza-average"),element=>element.textContent)'),['5.0/5 · 1 rating','5.0/5 · 1 rating']);
+      assert.doesNotMatch(await evaluate('document.querySelector("#pizza-selected").textContent'),/Removed person|Old review/);
       assert.match(await evaluate('document.querySelector(".pizza-total").textContent'),/\$40\.00/);
       assert.equal(await evaluate('!!document.querySelector("#pizza-selected input[name=total]")'),false);
       assert.equal(await evaluate('!!document.querySelector("#pizza-order-form input[name=total]")'),true);

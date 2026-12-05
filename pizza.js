@@ -146,7 +146,8 @@ function startPizzaTracker() {
     return `${average}/5 · ${reviews.length} ${reviews.length===1?'rating':'ratings'}`;
   }
 
-  function renderReview(target,reviews,scope) {
+  function renderReview(target,allReviews,scope) {
+    const reviews=allReviews.filter(review=>data.people.includes(review.name));
     const {id,label}=target;
     const key=scope+':'+id;
     const own=reviews.find(review=>review.name===name);

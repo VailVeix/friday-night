@@ -32,7 +32,7 @@
       remove.setAttribute('aria-label','Delete user '+name);
       remove.onclick=()=>{
         deleteName=name;
-        $('#delete-person-description').textContent=`Remove ${name} from the roster and delete their watch-list responses and Drag Race ballot? Watch and Pizza history will be kept.`;
+        $('#delete-person-description').textContent=`Remove ${name} from the roster and delete their watch-list responses and Drag Race ballot? Their Pizza ratings will be hidden. Watch history and Pizza orders will be kept.`;
         $('#delete-person-error').textContent='';
         deleteDialog.showModal();
       };
