@@ -98,11 +98,20 @@
 
   function renderGroup(){
     const submitted=ballots.filter(ballot=>ballot.ranking.some(Boolean)||Object.values(ballot.guesses).some(value=>value===true));
-    $('#group-ballot-count').textContent=submitted.length
-      ? `${submitted.length} ${submitted.length===1?'ballot':'ballots'} saved`
-      : '';
-    $('#group-ballot-guide').hidden=!submitted.length;
-    renderBallots($('#group-ballot-list'),submitted);
+    const list=$('#group-ballot-list');
+    if(submitted.length){
+      $('#group-ballot-count').textContent=`${submitted.length} ${submitted.length===1?'ballot':'ballots'} saved`;
+      list.setAttribute('aria-label','Group ballot comparison');
+      renderBallots(list,submitted);
+      return;
+    }
+    $('#group-ballot-count').textContent='Sample ballots';
+    list.setAttribute('aria-label','Sample ballot comparison');
+    const queenIds=cast.map(queen=>queen.id);
+    renderBallots(list,[
+      {name:'Sample ballot 1',ranking:queenIds,guesses:{[queenIds[2]]:true,[queenIds[8]]:true}},
+      {name:'Sample ballot 2',ranking:[...queenIds.slice(5),...queenIds.slice(0,5)],guesses:{[queenIds[0]]:true,[queenIds[10]]:true,[queenIds[12]]:true}}
+    ]);
   }
 
   function positionBallots(initial=false){
@@ -115,8 +124,7 @@
   }
 
   function renderBallots(list,entries){
-    list.hidden=!entries.length;
-    if(!entries.length){list.replaceChildren();return;}
+    list.hidden=false;
 
     const table=node('table','','ballot-table');
     table.append(node('caption',list.getAttribute('aria-label'),'sr-only'));
@@ -178,11 +186,6 @@
     buildBallot();
     renderGroup();
     positionBallots(true);
-    const queenIds=cast.map(queen=>queen.id);
-    renderBallots($('#sample-ballot-list'),[
-      {name:'Sample ballot 1',ranking:queenIds,guesses:{[queenIds[2]]:true,[queenIds[8]]:true}},
-      {name:'Sample ballot 2',ranking:[...queenIds.slice(5),...queenIds.slice(0,5)],guesses:{[queenIds[0]]:true,[queenIds[10]]:true,[queenIds[12]]:true}}
-    ]);
     $('#predictions-board').hidden=false;
     loadStatus.textContent='';
   }

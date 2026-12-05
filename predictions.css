@@ -47,8 +47,7 @@
 
 #predictions-load,
 .prediction-panel-head p,
-.prediction-save p,
-.sample-ballot-guide {
+.prediction-save p {
   color: var(--muted);
 }
 
@@ -204,10 +203,6 @@
   min-height: 44px;
   flex: none;
 }
-
-#sample-ballots{margin:0 16px 16px;border-top:1px solid var(--line)}
-#sample-ballots>summary{min-height:44px;padding:10px 0;cursor:pointer;color:#dbc6f7}
-.sample-ballot-guide{margin:0 0 8px;font-size:14px}
 
 .ballot-scroll {
   overflow-x: auto;
