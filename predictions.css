@@ -36,8 +36,7 @@
   font-size: 13px;
 }
 
-.predictions-cast-link,
-.predictions-jumps a {
+.predictions-cast-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -86,12 +85,6 @@
   background: #19191e;
   border: 1px solid #34343e;
   border-radius: 12px;
-}
-
-.predictions-jumps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 20px;
 }
 
 #predictions-ballot {
