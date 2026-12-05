@@ -55,7 +55,7 @@
 
 .predictions-sign-in input,
 .predictions-sign-in select,
-.prediction-queen select {
+.prediction-queen input {
   min-height: 44px;
   background: #101014;
   border: 1px solid #51515c;
@@ -143,14 +143,8 @@
   overflow-wrap: anywhere;
 }
 
-.prediction-queen select {
+.prediction-queen input {
   width: 100%;
-}
-
-.prediction-answers {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
 }
 
 .prediction-answer {
@@ -193,6 +187,10 @@
   display: grid;
   gap: 8px;
 }
+
+#sample-ballots{margin:0 16px 16px;border-top:1px solid var(--line)}
+#sample-ballots>summary{min-height:44px;padding:10px 0;cursor:pointer;color:#dbc6f7}
+#sample-ballot-list{display:grid;gap:8px}
 
 .group-ballot {
   border: 1px solid #45414f;

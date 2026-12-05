@@ -75,7 +75,7 @@ For group watch dates and attendees, run `supabase/watch-history-migration.sql` 
 
 For a fresh installation, `schema.sql` includes series progress and IDC. Follow it with `admin-migration.sql` and `personal-seen-migration.sql`; the older progress and IDC migrations are unnecessary.
 
-In **Supabase → SQL Editor**, run `supabase/pizza-migration.sql` followed by `supabase/pizza-order-reviews-migration.sql` before publishing Pizza. Run `supabase/predictions-migration.sql` followed by `supabase/predictions-board-migration.sql` before publishing Drag Race. Existing installations only need the two newer migrations. Pizza keeps existing per-pizza ratings and adds ratings for each order. Drag Race keeps existing Season 19 ballots and shows saved rankings and guesses to the group. Both pages use the existing group code and roster.
+In **Supabase → SQL Editor**, apply `supabase/pizza-migration.sql`, `supabase/pizza-order-reviews-migration.sql`, and `supabase/pizza-order-total-migration.sql` in that order before publishing Pizza. Apply `supabase/predictions-migration.sql` and `supabase/predictions-board-migration.sql` in that order before publishing Drag Race. Both pages use the existing group code and roster. Order totals are optional and can be added to existing Pizza orders.
 
 Existing older installations can run `progress-migration.sql` and `idc-migration.sql`. Rerunning `seed.sql` updates reviewed catalog fields by stable ID without resetting votes or watch status. It can overwrite edited imported title names; inspect before running.
 

@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {receiptOrder}=require('../pizza.js');
+const {receiptOrder,orderTotalCents}=require('../pizza.js');
 
 test('receipt preview extracts editable order fields while excluding receipt metadata',()=>{
   const text=`Grubhub
@@ -17,22 +17,22 @@ pizza@example.com
 Grubhub delivery fee $4.49
 Total: $49.40`;
   assert.deepEqual(receiptOrder(text),{
-    restaurant:'Main Street Pizza',orderedOn:'2026-12-04',items:['Large pepperoni pizza','Margherita']
+    restaurant:'Main Street Pizza',orderedOn:'2026-12-04',items:['Large pepperoni pizza','Margherita'],totalCents:4940
   });
 });
 
 test('receipt preview accepts an unlabeled pizzeria heading and just pizza item lines',()=>{
   assert.deepEqual(receiptOrder("Luigi's Pizzeria\n2 Cheese Pizza $10.99\n12 inch Mushroom Pizza $14.00"),{
-    restaurant:"Luigi's Pizzeria",orderedOn:'',items:['Cheese Pizza','12 inch Mushroom Pizza']
+    restaurant:"Luigi's Pizzeria",orderedOn:'',items:['Cheese Pizza','12 inch Mushroom Pizza'],totalCents:null
   });
   assert.deepEqual(receiptOrder('Large cheese pizza'),{
-    restaurant:'',orderedOn:'',items:['Large cheese pizza']
+    restaurant:'',orderedOn:'',items:['Large cheese pizza'],totalCents:null
   });
 });
 
 test('receipt preview leaves fields empty for an unsupported format',()=>{
   assert.deepEqual(receiptOrder('Order number 8675309\nCustomer: Pizza Pete\n$15.99\n58 Pizza Road'),{
-    restaurant:'',orderedOn:'',items:[]
+    restaurant:'',orderedOn:'',items:[],totalCents:null
   });
 });
 
@@ -53,13 +53,24 @@ Large (14") Hand Tossed Pizza
 Whole: Jalapeno Peppers, Italian Sausage, Robust Inspired Tomato Sauce, Cheese, Garlic Crust Seasoning
 $14.99
 Coupon Used: Two Large Pizza
-Total: $29.98`;
+Subtotal: $29.98
+Total: $33.12`;
   assert.deepEqual(receiptOrder(text),{
     restaurant:'Domino’s',
     orderedOn:'2026-12-04',
+    totalCents:3312,
     items:[
       'Pepperoni, Banana Peppers — Large (14") Hand Tossed Pizza',
       'Jalapeno Peppers, Italian Sausage — Large (14") Hand Tossed Pizza'
     ]
   });
+});
+
+test('order totals use exact cents and distinguish zero, missing and invalid amounts',()=>{
+  for(const [amount,cents] of [['$1,234.05',123405],['.99',99],['12.5',1250],['0',0],['',null]]){
+    assert.equal(orderTotalCents(amount),cents);
+  }
+  for(const amount of ['-1','2.999','100000','3e2','1,3','bad']){
+    assert.equal(orderTotalCents(amount),undefined);
+  }
 });

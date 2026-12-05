@@ -79,6 +79,11 @@
 .pizza-order-heading { margin-bottom: 12px; }
 .pizza-order-heading h2 { overflow-wrap: anywhere; }
 .pizza-order-heading h2:focus { outline: none; }
+.pizza-total{margin:0 0 12px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.pizza-total summary{font-weight:650}
+.pizza-total-form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding-bottom:12px}
+.pizza-total-form label{max-width:180px}
+.pizza-total-form .pizza-form-error{flex-basis:100%}
 .pizza-items {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));

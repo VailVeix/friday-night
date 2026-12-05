@@ -1,12 +1,27 @@
 'use strict';
 
+function orderTotalCents(value) {
+  const amount=value.trim().replace(/^\$\s*/,'').replace(/^\./,'0.');
+  if (!value.trim()) return null;
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(amount)) return undefined;
+  const [dollars,cents='']=amount.replaceAll(',','').split('.');
+  const total=Number(dollars)*100+Number(cents.padEnd(2,'0'));
+  return total<=9999999?total:undefined;
+}
+
 function receiptOrder(text) {
-  const result={restaurant:'',orderedOn:'',items:[]};
+  const result={restaurant:'',orderedOn:'',items:[],totalCents:null};
   const pizzas=[];
   let allowsHeading=true,currentPizza;
   for (const raw of text.split(/\r?\n/)) {
     const line=raw.trim();
     if (!line) continue;
+    const total=line.match(/^(?:(?:order|grand)\s+)?total(?:\s+paid)?\s*(?::\s*|\s+)\$?\s*([\d,]+\.\d{2})(?:\s+USD)?$/i);
+    if (total) {
+      const cents=orderTotalCents(total[1]);
+      if (cents!==undefined) result.totalCents=cents;
+      continue;
+    }
     if (/^(?:your )?domino['’]?s (?:pizza|store)\b/i.test(line)) {
       result.restaurant='Domino’s';
       continue;
@@ -60,7 +75,7 @@ function receiptOrder(text) {
   return result;
 }
 
-if (typeof module!=='undefined') module.exports={receiptOrder};
+if (typeof module!=='undefined') module.exports={receiptOrder,orderTotalCents};
 else startPizzaTracker();
 
 function startPizzaTracker() {
@@ -84,6 +99,7 @@ function startPizzaTracker() {
   const newItems=$('#pizza-new-items');
   const mobile=window.matchMedia('(max-width: 680px)');
   const dateFormat=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'});
+  const currency=new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'});
   const noteDrafts=new Map();
   let name=read(localStorage,'friday-name')||'';
   let data={people:[],orders:[]};
@@ -162,7 +178,7 @@ function startPizzaTracker() {
     $('#pizza-order-count').textContent=data.orders.length;
     orders.innerHTML=matches.map(order=>`<li><button type="button" data-order-id="${escape(order.id)}" aria-pressed="${order.id===selectedOrderId}">
       <strong>${escape(order.restaurant)}</strong>
-      <span>${escape(orderDate(order))} · ${order.items.length} ${order.items.length===1?'pizza':'pizzas'}</span>
+      <span>${escape(orderDate(order))} · ${order.items.length} ${order.items.length===1?'pizza':'pizzas'}${order.total_cents!=null?' · '+escape(currency.format(order.total_cents/100)):''}</span>
     </button></li>`).join('')||`<li class="pizza-muted">${query?'No matching orders.':'No orders yet.'}</li>`;
   }
 
@@ -181,6 +197,14 @@ function startPizzaTracker() {
       <h2 tabindex="-1">${escape(order.restaurant)}</h2>
       <time datetime="${escape(order.ordered_on)}">${escape(orderDate(order))}</time>
     </div>
+    <details class="pizza-total">
+      <summary>${order.total_cents==null?'Add order total':'Order total · '+escape(currency.format(order.total_cents/100))}</summary>
+      <form class="pizza-total-form">
+        <label>Order total (USD) <input name="total" inputmode="decimal" maxlength="12" placeholder="e.g. 29.98" value="${order.total_cents==null?'':(order.total_cents/100).toFixed(2)}"></label>
+        <button type="submit" class="secondary">Save total</button>
+        <p class="pizza-form-error error" role="alert"></p>
+      </form>
+    </details>
     ${renderReview({id:order.id,label:'Overall order'},order.reviews,'order')}
     <div class="pizza-items">${order.items.map(item=>renderReview(item,item.reviews,'pizza')).join('')}</div>`;
   }
@@ -193,7 +217,7 @@ function startPizzaTracker() {
       ? [button,$('#pizza-cancel')].filter(Boolean)
       : [add,...workspace.querySelectorAll('button:not([disabled]), textarea, input')];
     controls.forEach(control=>{control.disabled=true;});
-    status.textContent=action==='add'?'Saving order…':'Saving review…';
+    status.textContent=action==='add'?'Saving order…':action==='set_total'?'Saving total…':'Saving review…';
     try {
       data=await request(action,payload);
       onSuccess();
@@ -250,6 +274,7 @@ function startPizzaTracker() {
     const parsed=receiptOrder($('#pizza-receipt').value);
     if (parsed.restaurant) form.elements.restaurant.value=parsed.restaurant;
     if (parsed.orderedOn) form.elements.ordered_on.value=parsed.orderedOn;
+    if (parsed.totalCents!==null) form.elements.total.value=(parsed.totalCents/100).toFixed(2);
     if (parsed.items.length) {
       itemFields(parsed.items);
       $('#pizza-import').open=false;
@@ -264,12 +289,18 @@ function startPizzaTracker() {
     event.preventDefault();
     const restaurant=form.elements.restaurant.value.trim();
     const items=itemValues().map(item=>item.trim()).filter(Boolean);
+    const total=orderTotalCents(form.elements.total.value);
     if (!restaurant||!items.length||items.length>24||items.some(item=>item.length>160)) {
       $('.pizza-form-error').textContent='Enter a restaurant and 1–24 pizza names up to 160 characters each.';
       return;
     }
+    if (total===undefined) {
+      $('.pizza-form-error').textContent='Enter an order total from $0 to $99,999.99.';
+      form.elements.total.focus();
+      return;
+    }
     orderId??=crypto.randomUUID();
-    save('add',{id:orderId,restaurant,ordered_on:form.elements.ordered_on.value,items,name},event.submitter,$('.pizza-form-error'),()=>{
+    save('add',{id:orderId,restaurant,ordered_on:form.elements.ordered_on.value,items,name,total_cents:total},event.submitter,$('.pizza-form-error'),()=>{
       selectedOrderId=orderId;
       $('#pizza-search').value='';
       if (mobile.matches) history.open=false;
@@ -313,6 +344,20 @@ function startPizzaTracker() {
     noteDrafts.set(event.target.closest('[data-review-key]').dataset.reviewKey,event.target.value);
   };
   selected.onsubmit=event=>{
+    if (event.target.matches('.pizza-total-form')) {
+      event.preventDefault();
+      const error=event.target.querySelector('.pizza-form-error');
+      const total=orderTotalCents(event.target.elements.total.value);
+      if (total===undefined) {
+        error.textContent='Enter an order total from $0 to $99,999.99.';
+        return;
+      }
+      save('set_total',{id:selectedOrderId,name,total_cents:total},event.submitter,error,()=>{
+        render('Order total saved.');
+        selected.querySelector('.pizza-total summary').focus({preventScroll:true});
+      });
+      return;
+    }
     if (!event.target.matches('.pizza-review-form')) return;
     event.preventDefault();
     const card=event.target.closest('[data-review-key]');

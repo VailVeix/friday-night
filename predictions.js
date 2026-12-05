@@ -42,15 +42,15 @@
   }
 
   function updateBallot(){
-    for(const select of queenList.querySelectorAll('select')){
-      const index=ranking.indexOf(select.dataset.queen);
-      select.value=index<0?'':String(index);
+    for(const input of queenList.querySelectorAll('input')){
+      const index=ranking.indexOf(input.dataset.queen);
+      input.value=index<0?'':String(index+1);
     }
     for(const button of queenList.querySelectorAll('button')){
-      button.setAttribute('aria-pressed',String(guesses[button.dataset.queen]===(button.dataset.guess==='yes')));
+      button.setAttribute('aria-pressed',String(guesses[button.dataset.queen]===true));
     }
     const ranked=ranking.filter(Boolean).length,guessed=Object.keys(guesses).length;
-    $('#prediction-progress').textContent=`${ranked}/${cast.length} ranked · ${guessed}/${cast.length} guessed`;
+    $('#prediction-progress').textContent=`${ranked}/${cast.length} ranked · ${guessed} tagged`;
     $('#save-predictions').disabled=!dirty;
   }
 
@@ -58,25 +58,22 @@
     const rows=cast.map(queen=>{
       const row=node('li','','prediction-queen');
       const name=node('label',queen.name,'prediction-queen-name');
-      const select=node('select');
-      select.id='rank-'+queen.id;
-      select.dataset.queen=queen.id;
-      name.htmlFor=select.id;
-      select.setAttribute('aria-label','Elimination rank for '+queen.name);
-      select.add(new Option('–',''));
-      cast.forEach((_,index)=>select.add(new Option(String(index+1),String(index))));
+      const rank=node('input');
+      rank.id='rank-'+queen.id;
+      rank.dataset.queen=queen.id;
+      rank.type='number';
+      rank.inputMode='numeric';
+      rank.min=1;
+      rank.max=cast.length;
+      rank.placeholder='–';
+      name.htmlFor=rank.id;
+      rank.setAttribute('aria-label','Elimination rank for '+queen.name);
 
-      const group=node('div','','prediction-answers');
-      group.setAttribute('role','group');
-      group.setAttribute('aria-label','Bitch or not for '+queen.name);
-      for(const [value,label] of [['yes','Bitch'],['no','Not']]){
-        const button=node('button',label,'prediction-answer');
-        button.type='button';
-        button.dataset.queen=queen.id;
-        button.dataset.guess=value;
-        group.append(button);
-      }
-      row.append(name,select,group);
+      const button=node('button','Bitch','prediction-answer');
+      button.type='button';
+      button.dataset.queen=queen.id;
+      button.setAttribute('aria-label','Bitch prediction for '+queen.name);
+      row.append(name,rank,button);
       return row;
     });
     queenList.replaceChildren(...rows);
@@ -84,24 +81,27 @@
   }
 
   function renderGroup(){
-    const list=$('#group-ballot-list');
-    const existing=list.querySelector('details');
-    const opened=new Set([...list.querySelectorAll('details[open]')].map(card=>card.dataset.person));
-    const submitted=ballots.filter(ballot=>ballot.ranking.some(Boolean)||Object.keys(ballot.guesses).length);
-    const firstOther=submitted.find(ballot=>ballot.name!==person)||submitted[0];
+    const submitted=ballots.filter(ballot=>ballot.ranking.some(Boolean)||Object.values(ballot.guesses).some(value=>value===true));
     $('#group-ballot-count').textContent=submitted.length
       ? `${submitted.length} ${submitted.length===1?'ballot':'ballots'} saved`
       : 'Saved rankings and guesses will show up here.';
+    renderBallots($('#group-ballot-list'),submitted);
+  }
+
+  function renderBallots(list,entries){
+    const existing=list.querySelector('details');
+    const opened=new Set([...list.querySelectorAll('details[open]')].map(card=>card.dataset.person));
+    const firstOther=entries.find(ballot=>ballot.name!==person)||entries[0];
     const queens=new Map(cast.map(queen=>[queen.id,queen.name]));
-    list.replaceChildren(...submitted.map(ballot=>{
+    list.replaceChildren(...entries.map(ballot=>{
       const card=node('details','','group-ballot');
       card.dataset.person=ballot.name;
       card.open=existing?opened.has(ballot.name):ballot===firstOther;
       const ranked=ballot.ranking.flatMap((queen,index)=>queen?[[queen,index+1]]:[]);
-      const guessed=Object.keys(ballot.guesses);
+      const guessed=Object.keys(ballot.guesses).filter(queen=>ballot.guesses[queen]===true);
       const summary=node('summary');
       summary.append(node('strong',ballot.name===person?`${ballot.name} (you)`:ballot.name));
-      summary.append(node('span',`${ranked.length} ranked · ${guessed.length} guessed`));
+      summary.append(node('span',`${ranked.length} ranked · ${guessed.length} tagged`));
 
       const unranked=guessed.filter(queen=>!ballot.ranking.includes(queen)).map(queen=>[queen,null]);
       const results=node('ul','','group-predictions');
@@ -110,10 +110,7 @@
         const rankLabel=node('span',rank===null?'–':String(rank),'group-rank');
         rankLabel.setAttribute('aria-label',rank===null?'Unranked':'Rank '+rank);
         row.append(rankLabel,node('span',queens.get(queen)));
-        if(guessed.includes(queen)){
-          const answer=ballot.guesses[queen]?'Bitch':'Not';
-          row.append(node('span',answer,'group-answer'));
-        }
+        if(guessed.includes(queen))row.append(node('span','Bitch','group-answer'));
         results.append(row);
       }
       card.append(summary,results);
@@ -126,9 +123,14 @@
     persist(localStorage,'friday-name',name);
     const saved=ballots.find(ballot=>ballot.name===name);
     ranking=cast.map((_,index)=>saved?.ranking[index]||null);
-    guesses=saved?.guesses||{};
+    guesses=Object.fromEntries(Object.entries(saved?.guesses||{}).filter(([,value])=>value===true));
     buildBallot();
     renderGroup();
+    const queenIds=cast.map(queen=>queen.id);
+    renderBallots($('#sample-ballot-list'),[
+      {name:'Sample ballot 1',ranking:queenIds,guesses:{[queenIds[2]]:true,[queenIds[8]]:true}},
+      {name:'Sample ballot 2',ranking:[...queenIds.slice(5),...queenIds.slice(0,5)],guesses:{[queenIds[0]]:true,[queenIds[10]]:true,[queenIds[12]]:true}}
+    ]);
     nameForm.hidden=true;
     $('#predictions-board').hidden=false;
     loadStatus.textContent='';
@@ -181,31 +183,43 @@
     updateBallot();
   }
 
-  queenList.addEventListener('change',event=>{
-    const {value,dataset:{queen}}=event.target;
+  function commitRank(input){
+    const {value,dataset:{queen}}=input;
     const previous=ranking.indexOf(queen);
+    if(!input.validity.valid){
+      updateBallot();
+      ballotStatus.textContent=`Enter a whole number from 1 to ${cast.length}.`;
+      return;
+    }
+    if(value===(previous<0?'':String(previous+1)))return;
     if(value===''){
       if(previous>=0)ranking[previous]=null;
     }else{
-      const destination=Number(value);
+      const destination=input.valueAsNumber-1;
       if(previous>=0)ranking[previous]=ranking[destination];
       ranking[destination]=queen;
     }
     changed();
+  }
+
+  queenList.addEventListener('input',event=>{
+    if(event.target.matches('input')&&event.target.validity.valid)$('#save-predictions').disabled=false;
   });
+  queenList.addEventListener('change',event=>commitRank(event.target));
 
   queenList.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;
-    const {queen,guess}=button.dataset;
-    const answer=guess==='yes';
-    if(guesses[queen]===answer)delete guesses[queen];
-    else guesses[queen]=answer;
+    const {queen}=button.dataset;
+    if(guesses[queen])delete guesses[queen];
+    else guesses[queen]=true;
     changed();
   });
 
   ballotForm.addEventListener('submit',async event=>{
     event.preventDefault();
+    if(document.activeElement?.matches('#prediction-queens input'))commitRank(document.activeElement);
+    if(!dirty){updateBallot();return;}
     const fields=$('#prediction-fields');
     fields.disabled=true;
     event.submitter.disabled=true;
