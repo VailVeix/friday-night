@@ -103,10 +103,13 @@ function startPizzaTracker() {
   mobile.addEventListener('change',event=>{history.open=!event.matches;});
 
   async function request(action,payload={}) {
-    const response=await fetch(config.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/watch_pizza_history',{
+    const deleting=action==='delete';
+    const rpc=deleting?'watch_pizza_delete':'watch_pizza_history';
+    const body=deleting?{p_code:code,p_order_id:payload.id,p_name:name}:{p_code:code,p_action:action,p_payload:payload};
+    const response=await fetch(config.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/'+rpc,{
       method:'POST',
       headers:{'Content-Type':'application/json',apikey:config.supabasePublishableKey},
-      body:JSON.stringify({p_code:code,p_action:action,p_payload:payload}),
+      body:JSON.stringify(body),
       signal:AbortSignal.timeout(15000)
     });
     const result=await response.json();
@@ -201,7 +204,18 @@ function startPizzaTracker() {
       </form>
     </details>
     ${renderReview({id:order.id,label:'Overall order'},order.reviews,'order')}
-    <div class="pizza-items">${order.items.map(item=>renderReview(item,item.reviews,'pizza')).join('')}</div>`;
+    <div class="pizza-items">${order.items.map(item=>renderReview(item,item.reviews,'pizza')).join('')}</div>
+    <details class="pizza-delete">
+      <summary>Delete order</summary>
+      <form class="pizza-delete-form">
+        <p>Remove this order and all its ratings and notes for everyone?</p>
+        <div class="pizza-actions">
+          <button type="submit" class="secondary pizza-delete-confirm">Delete order</button>
+          <button type="button" class="secondary" data-cancel-delete>Cancel</button>
+        </div>
+        <p class="pizza-form-error error" role="alert"></p>
+      </form>
+    </details>`;
   }
 
   async function save(action,payload,button,error,onSuccess) {
@@ -212,7 +226,7 @@ function startPizzaTracker() {
       ? [button,$('#pizza-cancel')].filter(Boolean)
       : [add,...workspace.querySelectorAll('button:not([disabled]), textarea, input')];
     controls.forEach(control=>{control.disabled=true;});
-    status.textContent=action==='add'?'Saving order…':action==='set_total'?'Saving total…':'Saving review…';
+    status.textContent=action==='add'?'Saving order…':action==='set_total'?'Saving total…':action==='delete'?'Deleting order…':'Saving review…';
     try {
       data=await request(action,payload);
       onSuccess();
@@ -331,6 +345,13 @@ function startPizzaTracker() {
   }
 
   selected.onclick=event=>{
+    const cancel=event.target.closest('[data-cancel-delete]');
+    if(cancel){
+      const confirmation=cancel.closest('.pizza-delete');
+      confirmation.open=false;
+      confirmation.querySelector('summary').focus();
+      return;
+    }
     const button=event.target.closest('[data-rating]');
     if (button) saveReview(button.closest('[data-review-key]'),button,Number(button.dataset.rating));
   };
@@ -339,6 +360,18 @@ function startPizzaTracker() {
     noteDrafts.set(event.target.closest('[data-review-key]').dataset.reviewKey,event.target.value);
   };
   selected.onsubmit=event=>{
+    if (event.target.matches('.pizza-delete-form')) {
+      event.preventDefault();
+      const order=data.orders.find(item=>item.id===selectedOrderId);
+      if(!order)return;
+      save('delete',{id:order.id},event.submitter,event.target.querySelector('.pizza-form-error'),()=>{
+        noteDrafts.delete('order:'+order.id);
+        order.items.forEach(item=>noteDrafts.delete('pizza:'+item.id));
+        render('Order deleted.');
+        (selected.querySelector('h2')||add).focus();
+      });
+      return;
+    }
     if (event.target.matches('.pizza-total-form')) {
       event.preventDefault();
       const error=event.target.querySelector('.pizza-form-error');

@@ -8,6 +8,8 @@ const root=path.resolve(__dirname,'..');
 const qa=path.join(root,'.qa');fs.mkdirSync(qa,{recursive:true});
 const people=['Alex','Michelle'];
 const data={watch_details_version:2,items:[{id:'tv-test',title:'A test show',type:'tv',tmdb_id:42,year:'2020',created_at:'2020-01-01',watched:false}],people,votes:[{item_id:'tv-test',name:'Alex',interest:'hold'}],progress:[],seen:[]};
+const pizzaOrders=[{id:'11111111-1111-4111-8111-111111111111',restaurant:'Test pizza shop',ordered_on:'2026-12-04',reviews:[],items:[]}];
+let pizzaDeletes=0;
 let publicRosterRequests=0,listRequests=0;
 const server=http.createServer(async(req,res)=>{
   const requested=decodeURIComponent(req.url.split('?')[0]);
@@ -18,9 +20,16 @@ const server=http.createServer(async(req,res)=>{
     if(requested.endsWith('/watch_people')){publicRosterRequests++;return json(403,{});}
     if(requested.endsWith('/metadata'))return json(200,null);
     if(body.p_code!=='test-code')return json(400,{message:'Invalid group code'});
+    if(requested.endsWith('/watch_pizza_delete')){
+      assert.equal(body.p_name,'Alex');
+      assert.equal(body.p_order_id,pizzaOrders[0]?.id);
+      pizzaDeletes++;
+      pizzaOrders.pop();
+      return json(200,{people,orders:pizzaOrders});
+    }
     if(body.p_action==='list'){
       listRequests++;
-      if(requested.endsWith('/watch_pizza_history'))return json(200,{people,orders:[]});
+      if(requested.endsWith('/watch_pizza_history'))return json(200,{people,orders:pizzaOrders});
       if(requested.endsWith('/predictions_board'))return json(200,{people,season:19,cast:Array.from({length:14},(_,i)=>({id:'queen-'+i,name:'Queen '+i})),ballots:[]});
       await new Promise(resolve=>setTimeout(resolve,200));
       return json(200,data);
@@ -112,6 +121,15 @@ let chrome,ws;
     await waitFor('!document.querySelector("#name").disabled');
     await evaluate('document.querySelector("#name").value="Alex";document.querySelector("#join-submit").click()');
     await waitFor(`location.pathname==='/${destination}.html'&&document.querySelector('${ready}')?.hidden===false`);
+    if(destination==='pizza'){
+      await evaluate('document.querySelector(".pizza-delete summary").click();document.querySelector("[data-cancel-delete]").click()');
+      assert.equal(pizzaDeletes,0);
+      assert.equal(await evaluate('document.querySelector(".pizza-delete").open'),false);
+      await evaluate('document.querySelector(".pizza-delete summary").click();document.querySelector(".pizza-delete-confirm").click()');
+      await waitFor('document.querySelector("#pizza-status").textContent==="Order deleted."');
+      assert.equal(pizzaDeletes,1);
+      assert.equal(await evaluate('document.querySelectorAll("[data-order-id]").length'),0);
+    }
     const other=destination==='pizza'?'predictions':'pizza';
     await evaluate(`document.querySelector('.site-nav a[href="${other}.html"]').click()`);
     await waitFor(`location.pathname==='/${other}.html'&&document.querySelector('${other==='pizza'?'#pizza-workspace':'#predictions-board'}')?.hidden===false`);

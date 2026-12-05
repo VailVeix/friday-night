@@ -84,6 +84,10 @@
 .pizza-total-form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding-bottom:12px}
 .pizza-total-form label{max-width:180px}
 .pizza-total-form .pizza-form-error{flex-basis:100%}
+.pizza-delete{margin-top:16px;padding:0 12px;border-top:1px solid var(--line)}
+.pizza-delete summary{color:#ff9db3;font-weight:650}
+.pizza-delete-form p{margin:0 0 8px}
+.pizza-delete-confirm{border-color:#9d485d;color:#ffd6df}
 .pizza-items {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
