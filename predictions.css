@@ -59,12 +59,19 @@
 }
 
 .prediction-queen input {
+  appearance: textfield;
   min-height: 44px;
   background: #101014;
   border: 1px solid #51515c;
   border-radius: 7px;
   font-size: 16px;
   padding: 6px 8px;
+}
+
+.prediction-queen input::-webkit-inner-spin-button,
+.prediction-queen input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 #predictions-board {
