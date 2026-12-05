@@ -220,11 +220,12 @@
     $('#filters-toggle').setAttribute('aria-expanded',String(filtersOpen));
     const categorySummary=selectedCategories.size>1?`${selectedCategories.size} types`:categoryLabels[[...selectedCategories][0]];
     $('#filters-toggle').textContent=categorySummary?'Filters · '+categorySummary:'Filters';
-    $('#grid').className='grid'+(layout==='grid'?' card-grid':'')+(showInitials?'':' hide-initials');
-    $('#layout-list').setAttribute('aria-pressed',String(layout==='list'));
-    $('#layout-grid').setAttribute('aria-pressed',String(layout==='grid'));
+    const gridLayout=!pendingOnly&&layout==='grid';
+    $('#grid').className='grid'+(gridLayout?' card-grid':'')+(showInitials?'':' hide-initials');
+    $('#layout-list').setAttribute('aria-pressed',String(!gridLayout));
+    $('#layout-grid').setAttribute('aria-pressed',String(gridLayout));
     $('#show-initials').checked=showInitials;
-    $('#grid-hint').hidden=layout!=='grid';
+    $('#grid-hint').hidden=!gridLayout;
     collections=buildCollections();
     const search=$('#search').value.toLowerCase().trim();
     const filteringTonight=view==='browse'&&tonight!==null&&!pendingOnly;

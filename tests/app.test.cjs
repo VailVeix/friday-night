@@ -58,7 +58,7 @@ test('imports every nonempty CSV title into the correct category',()=>{
   assert.ok(items.some(i=>i.original_title==='rpdr s6'&&i.title.includes('Season 6')));assert.ok(items.some(i=>i.title==="The Emperor's New Groove"));
   assert.equal(h.get('#count').textContent,46);
 });
-test('the reminder shows all unanswered watch-list titles and restores the previous filters',async()=>{
+test('the reminder shows unanswered titles in List view and restores the previous layout and filters',async()=>{
   const items=[
     {id:'a',title:'Already answered',type:'movie'},
     {id:'b',title:'Pending series',type:'series'},
@@ -70,11 +70,16 @@ test('the reminder shows all unanswered watch-list titles and restores the previ
   h.tabs.find(tab=>tab.dataset.type==='movie').onclick();
   const reminder=h.get('#response-reminder');
   assert.equal(reminder.textContent,'1 title to respond to');
+  assert.match(h.get('#grid').className,/card-grid/);
   reminder.onclick();
+  assert.doesNotMatch(h.get('#grid').className,/card-grid/);
+  assert.equal(h.get('#layout-list')['aria-pressed'],'true');
   assert.match(h.get('#grid').innerHTML,/Pending series/);
   assert.doesNotMatch(h.get('#grid').innerHTML,/Already answered|Watched title/);
   assert.equal(h.get('#spin-wheel').hidden,true);
   reminder.onclick();
+  assert.match(h.get('#grid').className,/card-grid/);
+  assert.equal(h.get('#layout-grid')['aria-pressed'],'true');
   assert.match(h.get('#grid').innerHTML,/Already answered/);
   assert.doesNotMatch(h.get('#grid').innerHTML,/Pending series/);
   reminder.onclick();
