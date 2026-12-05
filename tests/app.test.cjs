@@ -57,6 +57,31 @@ test('imports every nonempty CSV title into the correct category',()=>{
   assert.ok(items.some(i=>i.original_title==='rpdr s6'&&i.title.includes('Season 6')));assert.ok(items.some(i=>i.title==="The Emperor's New Groove"));
   assert.equal(h.get('#count').textContent,46);
 });
+test('the reminder shows all unanswered watch-list titles and restores the previous filters',async()=>{
+  const items=[
+    {id:'a',title:'Already answered',type:'movie'},
+    {id:'b',title:'Pending series',type:'series'},
+    {id:'c',title:'Watched title',type:'movie',watched:true}
+  ];
+  const votes=[{item_id:'a',name:'Alex',interest:'interested'},{item_id:'b',name:'Lyss',interest:'hold'}];
+  const h=harness({},undefined,{items,people:['Alex','Lyss'],votes},undefined,{local:{'friday-tonight':['Alex']}});
+  await h.join('Alex');
+  h.tabs.find(tab=>tab.dataset.type==='movie').onclick();
+  const reminder=h.get('#response-reminder');
+  assert.equal(reminder.textContent,'1 title to respond to');
+  reminder.onclick();
+  assert.match(h.get('#grid').innerHTML,/Pending series/);
+  assert.doesNotMatch(h.get('#grid').innerHTML,/Already answered|Watched title/);
+  assert.equal(h.get('#spin-wheel').hidden,true);
+  reminder.onclick();
+  assert.match(h.get('#grid').innerHTML,/Already answered/);
+  assert.doesNotMatch(h.get('#grid').innerHTML,/Pending series/);
+  reminder.onclick();
+  await h.vote('b','interested');
+  assert.equal(h.get('#empty').textContent,'You’re all caught up.');
+  reminder.onclick();
+  assert.equal(reminder.hidden,true);
+});
 test('selected categories combine in the library and wheel until removed or reset',async()=>{
   const items=[
     {id:'a',title:'Alpha film',type:'movie'},

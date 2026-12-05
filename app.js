@@ -25,7 +25,7 @@
   let data = {items:[],votes:[],people:[]}, tonight = savedAttendees.length?savedAttendees:null, editing = null, results = [], syncing = false;
   let draftTonight=[...savedAttendees];
   let editingVote=null;
-  let view='browse', detailId=null, autoRunning=false, quickAdding=false, filtersOpen=true;
+  let view='browse', detailId=null, autoRunning=false, quickAdding=false, filtersOpen=true, pendingOnly=false;
   const attempted=new Set();
   const tvShows=new Map();
   const filmMetadata=new Map(),filmLookups=new Map();
@@ -204,7 +204,6 @@
     const locked=entryRequired();
     $('main').hidden=locked;$('#identity').hidden=locked||!!name;
     $('#mobile-add-button').hidden=locked||!name;
-    $('#change-name').hidden=!name;
     if(locked){visibleTitles=[];$('#spin-wheel').disabled=true;$('#grid').innerHTML='';$('#attendees').innerHTML='';return;}
     $('#identity').value=name;
     $('#filters-panel').className='filters-panel'+(filtersOpen?' is-open':'');
@@ -218,12 +217,18 @@
     $('#grid-hint').hidden=layout!=='grid';
     collections=buildCollections();
     const search=$('#search').value.toLowerCase().trim();
-    const filteringTonight=view==='browse'&&tonight!==null;
+    const filteringTonight=view==='browse'&&tonight!==null&&!pendingOnly;
     const responsePeople=filteringTonight?names.filter(person=>tonight.includes(person)):names;
     const grouped=(!selectedCategories.size||selectedCategories.has('series'))&&view!=='personal';
     const memberIds=new Set(grouped?collections.flatMap(c=>c.members.map(i=>i.id)):[]);
     const library=[...data.items.filter(i=>!memberIds.has(i.id)),...(grouped?collections:[])];
-    const visible=library.filter(item=>{
+    const responded=new Set(data.votes.filter(v=>v.name===name).map(v=>v.item_id));
+    const pending=name?data.items.filter(item=>!groupWatched(item)&&!responded.has(item.id)):[];
+    const reminder=$('#response-reminder');
+    reminder.hidden=view!=='browse'||(!pendingOnly&&!pending.length);
+    reminder.textContent=pendingOnly?'Back to watch list':`${pending.length} ${pending.length===1?'title':'titles'} to respond to`;
+    $('#library-controls').hidden=pendingOnly;
+    const visible=pendingOnly?pending:library.filter(item=>{
       if(selectedCategories.size&&!selectedCategories.has(item.type))return false;
       if(item.members)return item.members.some(member=>matchesView(member)&&(!filteringTonight||eligibleTonight(member))&&[item.title,member.title,member.original_title].some(t=>t?.toLowerCase().includes(search)));
       return [item.title,item.original_title,...films(item).map(f=>f[0])].some(t=>t?.toLowerCase().includes(search))&&matchesView(item)&&(!filteringTonight||eligibleTonight(item));
@@ -236,12 +241,12 @@
     const sort=$('#sort').value;
     visible.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):['oldest','unanswered'].includes(sort)?addedOrder(a)-addedOrder(b):addedOrder(b)-addedOrder(a));
     if(sort==='unanswered'){
-      const responded=new Set(data.votes.filter(v=>v.name===name).map(v=>v.item_id));
       const answered=item=>item.members?item.members.every(i=>responded.has(i.id)):responded.has(item.id);
       visible.sort((a,b)=>Number(answered(a))-Number(answered(b)));
     }
     if(sort==='interest')visible.sort((a,b)=>assessment(b).score-assessment(a).score);
     visibleTitles=visible;
+    $('#spin-wheel').hidden=pendingOnly;
     $('#spin-wheel').disabled=!visible.length;
     $('#spin-wheel').title=visible.length?'Pick randomly from the current filtered list':'No titles match your filters';
     $('#sample-notice').hidden=live||!data.votes.some(v=>v.sample);
@@ -249,7 +254,7 @@
     $('#tonight-button').hidden=view!=='browse';
     $('#tonight-status').textContent=tonight?.length?`${visible.length} eligible titles · ${tonight.length} joining${sort==='interest'?' · Group interest':''}`:'Select at least one person to see their picks.';
     $('#tonight-status').setAttribute('title',tonight?.join(', ')||'');
-    $('#empty').textContent=view==='personal'?(!name?'Choose your name to see your watch history.':data.items.some(hasSeen)?'No seen titles match this category or search.':'Nothing here yet. Mark titles as seen to add them to your history.'):filteringTonight?'No matching picks. Select more people, or clear the selection.':'No titles here. Try another category or search.';
+    $('#empty').textContent=pendingOnly?'You’re all caught up.':view==='personal'?(!name?'Choose your name to see your watch history.':data.items.some(hasSeen)?'No seen titles match this category or search.':'Nothing here yet. Mark titles as seen to add them to your history.'):filteringTonight?'No matching picks. Select more people, or clear the selection.':'No titles here. Try another category or search.';
 
     $('#count').textContent=visible.length;$('#count').hidden=view!=='browse';$('#empty').hidden=!!visible.length;
     $('#grid').innerHTML=visible.map((item,index)=>{
@@ -384,18 +389,18 @@
       }
       const selected=$('#name').value.trim().replace(/\s+/g,' ');
       if(!selected||!names.includes(selected))throw new Error('Please choose your name.');
-      editingVote=null;name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
+      editingVote=null;pendingOnly=false;name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
       if(!data.people.includes(name))data.people.push(name);$('#join-dialog').close();render();
     }
     catch(error){if(version===accessVersion)$('#join-error').textContent=error.message;}finally{button.disabled=false;}
   });
-  function forgetDevice(){accessVersion++;localStorage.removeItem('friday-name');localStorage.removeItem('friday-code');sessionStorage.removeItem('friday-code');name='';code='';if(live){groupAuthorized=false;data={items:[],votes:[],people:[]};updatePeople([]);}document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());render();if(live)join();}
+  function forgetDevice(){accessVersion++;localStorage.removeItem('friday-name');localStorage.removeItem('friday-code');sessionStorage.removeItem('friday-code');name='';code='';pendingOnly=false;if(live){groupAuthorized=false;data={items:[],votes:[],people:[]};updatePeople([]);}document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());render();if(live)join();}
   $('#leave').onclick=forgetDevice;
   $('#forget-device').onclick=forgetDevice;
   $('#forget-device').hidden=!live;
-  $('#change-name').onclick=()=>{$('#help-dialog').close();join();};
   $('#identity').onchange=()=>{
     editingVote=null;
+    pendingOnly=false;
     const selected=$('#identity').value;
     if(live&&!groupAuthorized){join();return;}
     name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
@@ -422,6 +427,7 @@
     render();
   });
   $('#search').addEventListener('input',render);
+  $('#response-reminder').onclick=()=>{pendingOnly=!pendingOnly;render();};
   $('#filters-toggle').onclick=()=>{filtersOpen=!filtersOpen;render();};
   function setLayout(value){layout=value;try{localStorage.setItem('friday-layout',JSON.stringify(value));}catch{}render();}
   $('#layout-list').onclick=()=>setLayout('list');
@@ -439,7 +445,7 @@
   $('#attendees-all').onclick=()=>{draftTonight=[...names];render();};
   $('#attendees-main').onclick=()=>{draftTonight=names.filter(person=>['Alex','Lyss','Julie','Blue','Ashe','Amanda','Emi'].includes(person));render();};
   $('#attendees-none').onclick=()=>{draftTonight=[];tonight=null;persistTonight();render();};
-  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#tonight-panel').hidden=true;$('#tonight-button').setAttribute('aria-expanded','false');render();});
+  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;pendingOnly=false;document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#tonight-panel').hidden=true;$('#tonight-button').setAttribute('aria-expanded','false');render();});
   $('#tonight-apply').onclick=()=>{
     tonight=draftTonight.length?[...draftTonight]:null;persistTonight();
     if(tonight){$('#sort').value='interest';try{localStorage.setItem('friday-sort',JSON.stringify('interest'));}catch{}}

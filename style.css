@@ -153,6 +153,39 @@ body{font-size:16px}.card{grid-template-columns:112px minmax(0,1fr);gap:24px;pad
   .wheel-candidates{margin-top:16px;padding-top:12px}
   .wheel-winner-poster{width:96px;height:144px}
 }
+#response-reminder{display:block;min-height:44px;margin-bottom:8px;padding:8px 12px;color:#e7d5ff;background:#2a2037;border-color:#5f4679;font-size:14px}
+.dialog-close-bar{display:contents}
+.close-label{display:none}
+
+@media(max-width:680px){
+  .dialog-close-bar{
+    position:sticky;
+    top:0;
+    z-index:5;
+    display:flex;
+    justify-content:flex-end;
+    margin:-16px -10px 8px;
+    padding:4px 8px;
+    background:#19191f;
+    border-bottom:1px solid var(--line);
+  }
+  .dialog-close-bar .close{
+    position:static;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    width:auto;
+    height:44px;
+    padding:0 9px;
+    color:var(--ink);
+    font-size:22px;
+  }
+  .dialog-close-bar .close-label{display:inline;font-size:14px;font-weight:650}
+  #wheel-dialog{scroll-padding-top:54px}
+  #wheel-dialog .wheel-stage{width:min(100%,320px,max(112px,calc(100dvh - 254px)))}
+  #wheel-title,#detail-content h2,#help-title{padding-right:0}
+  #wheel-title{padding-left:0}
+}
 
 /* Films within a series use the same poster-led presentation as the library. */
 #detail-dialog{max-width:880px}#detail-content>p:not(.eyebrow):not(.detail-meta){line-height:1.65}

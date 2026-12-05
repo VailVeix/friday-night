@@ -35,3 +35,31 @@ test('receipt preview leaves fields empty for an unsupported format',()=>{
     restaurant:'',orderedOn:'',items:[]
   });
 });
+
+test('Domino’s receipt keeps two pizzas with the same crust and different toppings',()=>{
+  const text=`Your Domino's Store: Domino's Pizza, example location
+
+Order Details
+Order #: 12345
+Date: 12/4/2026 7:00PM
+
+Quantity    Description    Amount
+1
+Large (14") Hand Tossed Pizza
+Whole: Pepperoni, Banana Peppers, Robust Inspired Tomato Sauce, Cheese, Garlic Crust Seasoning
+$14.99
+1
+Large (14") Hand Tossed Pizza
+Whole: Jalapeno Peppers, Italian Sausage, Robust Inspired Tomato Sauce, Cheese, Garlic Crust Seasoning
+$14.99
+Coupon Used: Two Large Pizza
+Total: $29.98`;
+  assert.deepEqual(receiptOrder(text),{
+    restaurant:'Domino’s',
+    orderedOn:'2026-12-04',
+    items:[
+      'Pepperoni, Banana Peppers — Large (14") Hand Tossed Pizza',
+      'Jalapeno Peppers, Italian Sausage — Large (14") Hand Tossed Pizza'
+    ]
+  });
+});

@@ -11,16 +11,15 @@
   const codeForm=$('#predictions-sign-in');
   const nameForm=$('#predictions-identity');
   const loadStatus=$('#predictions-load');
-  const rankPanel=$('#prediction-ranking');
-  const guessPanel=$('#prediction-guesses');
-  const rankList=$('#rank-queens');
-  const guessList=$('#guess-queens');
+  const ballotForm=$('#predictions-ballot');
+  const queenList=$('#prediction-queens');
+  const ballotStatus=$('#prediction-status');
   let code=read(localStorage,'friday-code')||read(sessionStorage,'friday-code');
   let person=read(localStorage,'friday-name');
-  let cast=[], people=[], ranking=[], guesses={};
+  let cast=[],ballots=[],ranking=[],guesses={},dirty=false;
 
   async function api(action,payload={}){
-    const response=await fetch(config.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/predictions_api',{
+    const response=await fetch(config.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/predictions_board',{
       method:'POST',
       headers:{'Content-Type':'application/json',apikey:config.supabasePublishableKey},
       body:JSON.stringify({p_code:code,p_action:action,p_payload:payload}),
@@ -42,66 +41,96 @@
     return element;
   }
 
-  function updateRanks(){
-    for(const select of rankList.querySelectorAll('select')){
+  function updateBallot(){
+    for(const select of queenList.querySelectorAll('select')){
       const index=ranking.indexOf(select.dataset.queen);
       select.value=index<0?'':String(index);
     }
-    const count=ranking.filter(Boolean).length;
-    $('#rank-count').textContent=`${count} of ${cast.length} ranked`;
-    $('#save-rank').disabled=count!==cast.length;
-  }
-
-  function updateGuesses(){
-    for(const button of guessList.querySelectorAll('button')){
+    for(const button of queenList.querySelectorAll('button')){
       button.setAttribute('aria-pressed',String(guesses[button.dataset.queen]===(button.dataset.guess==='yes')));
     }
-    $('#guess-count').textContent=`${Object.keys(guesses).length} of ${cast.length} guessed`;
+    const ranked=ranking.filter(Boolean).length,guessed=Object.keys(guesses).length;
+    $('#prediction-progress').textContent=`${ranked}/${cast.length} ranked · ${guessed}/${cast.length} guessed`;
+    $('#save-predictions').disabled=!dirty;
   }
 
   function buildBallot(){
-    const rankRows=[],guessRows=[];
-    for(const queen of cast){
-      const rankRow=node('li','','prediction-queen');
-      const label=node('label',queen.name);
+    const rows=cast.map(queen=>{
+      const row=node('li','','prediction-queen');
+      const name=node('label',queen.name,'prediction-queen-name');
       const select=node('select');
       select.id='rank-'+queen.id;
       select.dataset.queen=queen.id;
-      label.htmlFor=select.id;
-      select.add(new Option('Unranked',''));
+      name.htmlFor=select.id;
+      select.setAttribute('aria-label','Elimination rank for '+queen.name);
+      select.add(new Option('–',''));
       cast.forEach((_,index)=>select.add(new Option(String(index+1),String(index))));
-      rankRow.append(label,select);
-      rankRows.push(rankRow);
 
-      const guessRow=node('li','','prediction-queen');
-      const buttons=node('div','','prediction-answers');
-      buttons.setAttribute('role','group');
-      buttons.setAttribute('aria-label',queen.name);
+      const group=node('div','','prediction-answers');
+      group.setAttribute('role','group');
+      group.setAttribute('aria-label','Bitch or not for '+queen.name);
       for(const [value,label] of [['yes','Bitch'],['no','Not']]){
         const button=node('button',label,'prediction-answer');
         button.type='button';
         button.dataset.queen=queen.id;
         button.dataset.guess=value;
-        buttons.append(button);
+        group.append(button);
       }
-      guessRow.append(node('span',queen.name,'prediction-queen-name'),buttons);
-      guessRows.push(guessRow);
-    }
-    rankList.replaceChildren(...rankRows);
-    guessList.replaceChildren(...guessRows);
-    updateRanks();
-    updateGuesses();
+      row.append(name,select,group);
+      return row;
+    });
+    queenList.replaceChildren(...rows);
+    updateBallot();
   }
 
-  async function openBallot(name){
-    const saved=await api('ballot',{name});
+  function renderGroup(){
+    const list=$('#group-ballot-list');
+    const existing=list.querySelector('details');
+    const opened=new Set([...list.querySelectorAll('details[open]')].map(card=>card.dataset.person));
+    const submitted=ballots.filter(ballot=>ballot.ranking.some(Boolean)||Object.keys(ballot.guesses).length);
+    const firstOther=submitted.find(ballot=>ballot.name!==person)||submitted[0];
+    $('#group-ballot-count').textContent=submitted.length
+      ? `${submitted.length} ${submitted.length===1?'ballot':'ballots'} saved`
+      : 'Saved rankings and guesses will show up here.';
+    const queens=new Map(cast.map(queen=>[queen.id,queen.name]));
+    list.replaceChildren(...submitted.map(ballot=>{
+      const card=node('details','','group-ballot');
+      card.dataset.person=ballot.name;
+      card.open=existing?opened.has(ballot.name):ballot===firstOther;
+      const ranked=ballot.ranking.flatMap((queen,index)=>queen?[[queen,index+1]]:[]);
+      const guessed=Object.keys(ballot.guesses);
+      const summary=node('summary');
+      summary.append(node('strong',ballot.name===person?`${ballot.name} (you)`:ballot.name));
+      summary.append(node('span',`${ranked.length} ranked · ${guessed.length} guessed`));
+
+      const unranked=guessed.filter(queen=>!ballot.ranking.includes(queen)).map(queen=>[queen,null]);
+      const results=node('ul','','group-predictions');
+      for(const [queen,rank] of [...ranked,...unranked]){
+        const row=node('li');
+        const rankLabel=node('span',rank===null?'–':String(rank),'group-rank');
+        rankLabel.setAttribute('aria-label',rank===null?'Unranked':'Rank '+rank);
+        row.append(rankLabel,node('span',queens.get(queen)));
+        if(guessed.includes(queen)){
+          const answer=ballot.guesses[queen]?'Bitch':'Not';
+          row.append(node('span',answer,'group-answer'));
+        }
+        results.append(row);
+      }
+      card.append(summary,results);
+      return card;
+    }));
+  }
+
+  function openBallot(name){
     person=name;
     persist(localStorage,'friday-name',name);
-    ranking=cast.map((_,index)=>saved.ranking[index]||null);
-    guesses=saved.guesses;
+    const saved=ballots.find(ballot=>ballot.name===name);
+    ranking=cast.map((_,index)=>saved?.ranking[index]||null);
+    guesses=saved?.guesses||{};
     buildBallot();
+    renderGroup();
     nameForm.hidden=true;
-    $('#predictions-ballot').hidden=false;
+    $('#predictions-board').hidden=false;
     loadStatus.textContent='';
   }
 
@@ -111,16 +140,16 @@
     persist(localStorage,'friday-code',code);
     codeForm.hidden=true;
     cast=response.cast;
-    people=response.people;
+    ballots=response.ballots;
     if(cast.length!==14){
       loadStatus.textContent='The Season 19 ballot will open when all 14 queens are available.';
       return;
     }
-    if(people.includes(person)){
-      await openBallot(person);
+    if(response.people.includes(person)){
+      openBallot(person);
       return;
     }
-    $('#predictions-name').replaceChildren(new Option('Choose your name',''),...people.map(name=>new Option(name,name)));
+    $('#predictions-name').replaceChildren(new Option('Choose your name',''),...response.people.map(name=>new Option(name,name)));
     nameForm.hidden=false;
     loadStatus.textContent='';
   }
@@ -141,28 +170,18 @@
     finally{event.submitter.disabled=false;}
   });
 
-  nameForm.addEventListener('submit',async event=>{
+  nameForm.addEventListener('submit',event=>{
     event.preventDefault();
-    event.submitter.disabled=true;
-    try{await openBallot($('#predictions-name').value);}
-    catch(error){
-      if(error.cause==='code'){
-        showEntryError(error);
-        nameForm.hidden=true;
-      }else loadStatus.textContent='Couldn’t load your ballot. Try again.';
-    }finally{event.submitter.disabled=false;}
+    openBallot($('#predictions-name').value);
   });
 
-  function showRank(show){
-    rankPanel.hidden=!show;
-    guessPanel.hidden=show;
-    $('#show-rank').setAttribute('aria-pressed',String(show));
-    $('#show-guess').setAttribute('aria-pressed',String(!show));
+  function changed(){
+    dirty=true;
+    ballotStatus.textContent='';
+    updateBallot();
   }
-  $('#show-rank').addEventListener('click',()=>showRank(true));
-  $('#show-guess').addEventListener('click',()=>showRank(false));
 
-  rankList.addEventListener('change',event=>{
+  queenList.addEventListener('change',event=>{
     const {value,dataset:{queen}}=event.target;
     const previous=ranking.indexOf(queen);
     if(value===''){
@@ -172,38 +191,38 @@
       if(previous>=0)ranking[previous]=ranking[destination];
       ranking[destination]=queen;
     }
-    $('#rank-status').textContent='';
-    updateRanks();
+    changed();
   });
 
-  guessList.addEventListener('click',event=>{
+  queenList.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;
     const {queen,guess}=button.dataset;
     const answer=guess==='yes';
     if(guesses[queen]===answer)delete guesses[queen];
     else guesses[queen]=answer;
-    $('#guess-status').textContent='';
-    updateGuesses();
+    changed();
   });
 
-  async function save(event,action,payload,fields,status){
+  ballotForm.addEventListener('submit',async event=>{
     event.preventDefault();
+    const fields=$('#prediction-fields');
     fields.disabled=true;
     event.submitter.disabled=true;
-    status.textContent='Saving…';
+    ballotStatus.textContent='Saving…';
     try{
-      await api(action,{name:person,...payload});
-      status.textContent='Saved.';
+      const response=await api('save',{name:person,ranking,guesses});
+      ballots=response.ballots;
+      dirty=false;
+      ballotStatus.textContent='Saved.';
+      renderGroup();
     }catch(error){
-      status.textContent=error.message;
+      ballotStatus.textContent=error.message;
     }finally{
       fields.disabled=false;
-      event.submitter.disabled=false;
+      updateBallot();
     }
-  }
-  rankPanel.addEventListener('submit',event=>save(event,'rank',{ranking},$('#rank-fields'),$('#rank-status')));
-  guessPanel.addEventListener('submit',event=>save(event,'guess',{guesses},$('#guess-fields'),$('#guess-status')));
+  });
 
   if(!config.supabaseUrl||!config.supabasePublishableKey){
     loadStatus.textContent='Predictions require the shared Friday Night site.';

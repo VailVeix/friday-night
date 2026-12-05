@@ -13,19 +13,18 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="index.html"><span class="brand-icon" aria-hidden="true">✳</span> friday night<span class="brand-dot">.</span></a>
+    <div class="brand-group">
+      <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">✳</span> friday night<span class="brand-dot">.</span></a>
+      <nav class="site-nav" aria-label="Friday Night">
+        <a href="pizza.html">Pizza</a>
+        <a href="predictions.html" aria-current="page">Drag Race</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <nav class="site-nav" aria-label="Friday Night">
-      <a href="index.html">Watch list</a>
-      <a href="pizza.html">Pizza</a>
-      <a href="predictions.html" aria-current="page">Predictions</a>
-    </nav>
-    <div class="predictions-page">
+  <main class="predictions-page">
     <header class="predictions-heading">
-      <p class="eyebrow">RUPAUL’S DRAG RACE</p>
-      <h1>Season 19 predictions</h1>
-      <a class="predictions-cast-link" href="https://www.youtube.com/watch?v=vntm2gtZkwA">Meet the queens on YouTube</a>
+      <div><p>Season 19</p><h1>Drag Race Predictions</h1></div>
+      <a class="predictions-cast-link" href="https://www.youtube.com/watch?v=vntm2gtZkwA">Meet the queens ↗</a>
     </header>
     <p id="predictions-load" role="status">Loading predictions…</p>
     <form id="predictions-sign-in" class="predictions-sign-in" hidden>
@@ -38,36 +37,30 @@
       <select id="predictions-name" required></select>
       <button type="submit" class="primary">Open ballot</button>
     </form>
-    <section id="predictions-ballot" aria-label="Your predictions" hidden>
-      <div class="predictions-switch" role="group" aria-label="Prediction type">
-        <button id="show-rank" type="button" aria-pressed="true" aria-controls="prediction-ranking">Elimination order</button>
-        <button id="show-guess" type="button" aria-pressed="false" aria-controls="prediction-guesses">Bitch or not?</button>
-      </div>
-      <form id="prediction-ranking">
-        <h2>Who goes home when?</h2>
-        <p class="prediction-guide">Rank all 14 queens. <strong>1</strong> is first out and <strong>14</strong> is your winner. Taking an occupied rank moves the other queen to your old rank.</p>
-        <fieldset id="rank-fields" class="prediction-fields">
-          <legend class="sr-only">Elimination order</legend>
-          <ul id="rank-queens" class="predictions-list"></ul>
+    <div id="predictions-board" hidden>
+      <a class="predictions-group-jump" href="#group-ballots">See group ballots ↓</a>
+      <form id="predictions-ballot" aria-labelledby="your-ballot-title">
+        <div class="prediction-panel-head">
+          <h2 id="your-ballot-title">Your ballot</h2>
+          <p><strong>1</strong> is first out. <strong>14</strong> is your winner.</p>
+        </div>
+        <fieldset id="prediction-fields" class="prediction-fields">
+          <legend class="sr-only">Rank and guess for each queen</legend>
+          <div class="predictions-columns" aria-hidden="true"><span>Queen</span><span>Rank</span><span>Bitch or not?</span></div>
+          <ul id="prediction-queens" class="predictions-list"></ul>
         </fieldset>
         <div class="prediction-save">
-          <div><p id="rank-count"></p><p id="rank-status" role="status"></p></div>
-          <button id="save-rank" type="submit" class="primary">Save ranking</button>
+          <div><p id="prediction-progress"></p><p id="prediction-status" role="status"></p></div>
+          <button id="save-predictions" type="submit" class="primary">Save ballot</button>
         </div>
       </form>
-      <form id="prediction-guesses" hidden>
-        <h2>Bitch or not?</h2>
-        <p class="prediction-guide">Guess who’ll serve shade this season. Tap a selected answer again to clear it.</p>
-        <fieldset id="guess-fields" class="prediction-fields">
-          <legend class="sr-only">Bitch or not guesses</legend>
-          <ul id="guess-queens" class="predictions-list"></ul>
-        </fieldset>
-        <div class="prediction-save">
-          <div><p id="guess-count"></p><p id="guess-status" role="status"></p></div>
-          <button id="save-guesses" type="submit" class="primary">Save guesses</button>
+      <section id="group-ballots" aria-labelledby="group-ballots-title">
+        <div class="prediction-panel-head">
+          <h2 id="group-ballots-title">Group ballots</h2>
+          <p id="group-ballot-count" role="status"></p>
         </div>
-      </form>
-    </section>
+        <div id="group-ballot-list"></div>
+      </section>
     </div>
   </main>
 </body>

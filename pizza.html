@@ -12,13 +12,16 @@
   <script src="pizza.js" defer></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="index.html"><span class="brand-icon" aria-hidden="true">✳</span> friday night<span class="brand-dot">.</span></a></header>
+  <header class="topbar">
+    <div class="brand-group">
+      <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">✳</span> friday night<span class="brand-dot">.</span></a>
+      <nav class="site-nav" aria-label="Friday Night">
+        <a href="pizza.html" aria-current="page">Pizza</a>
+        <a href="predictions.html">Drag Race</a>
+      </nav>
+    </div>
+  </header>
   <main class="pizza-page">
-    <nav class="site-nav" aria-label="Friday Night">
-      <a href="index.html">Watch list</a>
-      <a href="pizza.html" aria-current="page">Pizza</a>
-      <a href="predictions.html">Predictions</a>
-    </nav>
     <div class="pizza-heading">
       <h1>Pizza Tracker</h1>
       <button type="button" class="primary" id="pizza-add" aria-expanded="false" aria-controls="pizza-order" hidden>Add order</button>
@@ -30,31 +33,40 @@
       <select id="pizza-name" required><option value="">Choose your name</option></select>
       <button type="submit" class="primary">Continue</button>
     </form>
-    <section id="pizza-order" class="pizza-panel" aria-labelledby="pizza-order-title" hidden>
-      <h2 id="pizza-order-title">Add an order</h2>
-      <details id="pizza-import">
+    <section id="pizza-order" class="pizza-editor" aria-labelledby="pizza-order-title" hidden>
+      <div class="pizza-editor-heading"><h2 id="pizza-order-title">New order</h2><button id="pizza-cancel" type="button" class="secondary">Cancel</button></div>
+      <details id="pizza-import" class="pizza-import">
         <summary>Paste a receipt</summary>
-        <label for="pizza-receipt">Copy the restaurant and pizza lines from Grubhub or another receipt.</label>
-        <textarea id="pizza-receipt" rows="4" maxlength="12000" placeholder="Restaurant: Main Street Pizza&#10;1 × Large pepperoni pizza $18.00"></textarea>
-        <button id="pizza-preview" class="secondary" type="button">Fill order from receipt</button>
-        <p id="pizza-preview-status" role="status"></p>
+        <label class="sr-only" for="pizza-receipt">Receipt text</label>
+        <textarea id="pizza-receipt" rows="4" maxlength="12000" placeholder="Paste order confirmation text"></textarea>
+        <button id="pizza-preview" class="secondary" type="button">Autofill order</button>
       </details>
+      <p id="pizza-preview-status" role="status"></p>
       <form id="pizza-order-form">
         <div class="pizza-form-row">
-          <label>Restaurant <input name="restaurant" required maxlength="120" autocomplete="off"></label>
+          <label>Restaurant <input name="restaurant" required maxlength="120" autocomplete="off" placeholder="e.g. Domino’s"></label>
           <label>Order date <input name="ordered_on" required type="date"></label>
         </div>
-        <label>Pizza names <span class="pizza-muted">(one per line)</span>
-          <textarea name="items" required rows="3" maxlength="4000" placeholder="Large pepperoni&#10;Mushroom and olive"></textarea>
-        </label>
+        <fieldset class="pizza-new-items">
+          <legend>Pizzas</legend>
+          <div id="pizza-new-items"></div>
+          <button id="pizza-add-item" type="button" class="secondary">+ Add pizza</button>
+        </fieldset>
         <p class="pizza-form-error error" role="alert"></p>
         <div class="pizza-actions">
-          <button type="submit" class="primary">Save order</button>
-          <button id="pizza-cancel" type="button" class="secondary">Cancel</button>
+          <button type="submit" class="primary">Save &amp; rate</button>
         </div>
       </form>
     </section>
-    <div id="pizza-orders"></div>
+    <div id="pizza-workspace" class="pizza-workspace" hidden>
+      <details id="pizza-history" class="pizza-history">
+        <summary>Order history <span id="pizza-order-count"></span></summary>
+        <label class="sr-only" for="pizza-search">Search past orders</label>
+        <input type="search" id="pizza-search" placeholder="Search orders">
+        <ul id="pizza-orders" class="pizza-order-list"></ul>
+      </details>
+      <section id="pizza-selected" class="pizza-selected" aria-label="Selected order"></section>
+    </div>
   </main>
 </body>
 </html>

@@ -1,4 +1,4 @@
--- Disposable database with schema, admin, and prediction migrations applied.
+-- Disposable database with schema, admin, and both prediction migrations applied.
 begin;
 set local role anon;
 do $$
@@ -52,6 +52,32 @@ begin
     then raise exception 'Saving ranking reset guesses'; end if;
   if public.predictions_api(code,'ballot','{"name":"Michelle"}') is distinct from '{"ranking":[],"guesses":{}}'::jsonb
     then raise exception 'Ballot leaked between members'; end if;
+
+  begin
+    perform public.predictions_board('wrong-group-code','list');
+    raise exception 'Group ballots accepted a wrong code';
+  exception when others then if sqlerrm <> 'Invalid group code' then raise; end if; end;
+
+  if public.predictions_board(code,'list')->'ballots' is distinct from jsonb_build_array(response || '{"name":"Alex"}'::jsonb)
+    then raise exception 'Board did not include the ballot saved through the old API'; end if;
+
+  begin
+    perform public.predictions_board(code,'save',jsonb_build_object(
+      'name','Alex','ranking',jsonb_set(valid_ranking,'{1}',valid_ranking->0),'guesses','{}'::jsonb
+    ));
+    raise exception 'Board accepted a duplicate rank';
+  exception when others then if sqlerrm <> 'Choose a different rank for each queen' then raise; end if; end;
+
+  if public.predictions_api(code,'ballot','{"name":"Alex"}') is distinct from response
+    then raise exception 'Rejected board save changed the ballot'; end if;
+
+  valid_ranking := jsonb_set(valid_ranking,'{1}','null'::jsonb);
+  response := public.predictions_board(code,'save',jsonb_build_object(
+    'name','Michelle','ranking',valid_ranking,'guesses',jsonb_build_object(queen,true)
+  ));
+  if response->'ballots'->1 is distinct from jsonb_build_object(
+    'name','Michelle','ranking',valid_ranking,'guesses',jsonb_build_object(queen,true)
+  ) then raise exception 'Board did not return both parts of the saved ballot'; end if;
 end;
 $$;
 rollback;
