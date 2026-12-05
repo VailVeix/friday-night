@@ -102,6 +102,10 @@
   font-size: 20px;
 }
 
+#group-ballots > summary { cursor: pointer; }
+#group-ballots > summary h2 { display: inline; margin: 0; }
+#group-ballot-guide { padding-top: 0; }
+
 .prediction-panel-head p,
 .prediction-save p {
   margin: 0;

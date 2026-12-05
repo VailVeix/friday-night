@@ -5,6 +5,7 @@
   const session=window.FridaySession;
   const loadStatus=$('#predictions-load');
   const ballotForm=$('#predictions-ballot');
+  const groupBallots=$('#group-ballots');
   const queenList=$('#prediction-queens');
   const ballotStatus=$('#prediction-status');
   // Season 19 promo portraits by MTV / World of Wonder, supplied to Them.
@@ -99,9 +100,18 @@
     const submitted=ballots.filter(ballot=>ballot.ranking.some(Boolean)||Object.values(ballot.guesses).some(value=>value===true));
     $('#group-ballot-count').textContent=submitted.length
       ? `${submitted.length} ${submitted.length===1?'ballot':'ballots'} saved`
-      : 'Saved rankings and guesses will show up here.';
+      : '';
     $('#group-ballot-guide').hidden=!submitted.length;
     renderBallots($('#group-ballot-list'),submitted);
+  }
+
+  function positionBallots(initial=false){
+    const complete=ranking.length===cast.length&&ranking.every(Boolean);
+    const groupFirst=groupBallots.parentElement.firstElementChild===groupBallots;
+    if(complete&&!groupFirst)ballotForm.before(groupBallots);
+    if(!complete&&groupFirst)groupBallots.before(ballotForm);
+    if(initial||complete!==groupFirst)groupBallots.open=complete;
+    if(!initial&&complete&&!groupFirst)groupBallots.querySelector('summary').focus();
   }
 
   function renderBallots(list,entries){
@@ -167,6 +177,7 @@
     guesses=Object.fromEntries(Object.entries(saved?.guesses||{}).filter(([,value])=>value===true));
     buildBallot();
     renderGroup();
+    positionBallots(true);
     const queenIds=cast.map(queen=>queen.id);
     renderBallots($('#sample-ballot-list'),[
       {name:'Sample ballot 1',ranking:queenIds,guesses:{[queenIds[2]]:true,[queenIds[8]]:true}},
@@ -250,6 +261,7 @@
       dirty=false;
       ballotStatus.textContent='Saved.';
       renderGroup();
+      positionBallots();
     }catch(error){
       ballotStatus.textContent=error.message;
     }finally{

@@ -31,11 +31,11 @@
     </header>
     <p id="predictions-load" role="status">Loading predictions…</p>
     <div id="predictions-board" hidden>
-      <section id="group-ballots" aria-labelledby="group-ballots-title">
-        <div class="prediction-panel-head">
-          <h2 id="group-ballots-title">Group ballots</h2>
+      <details id="group-ballots">
+        <summary class="prediction-panel-head"><h2>Group ballots</h2></summary>
+        <div id="group-ballot-guide" class="prediction-panel-head" hidden>
           <p id="group-ballot-count" role="status"></p>
-          <p id="group-ballot-guide" hidden>Select a voter to sort by their ranks. <strong>★</strong> means marked Bitch.</p>
+          <p>Select a voter to sort by their ranks. <strong>★</strong> means marked Bitch.</p>
         </div>
         <div id="group-ballot-list" class="ballot-scroll" role="region" aria-label="Group ballot comparison" tabindex="0" hidden></div>
         <details id="sample-ballots">
@@ -43,7 +43,7 @@
           <p class="sample-ballot-guide">Select a voter to sort by their ranks. <strong>★</strong> means marked Bitch.</p>
           <div id="sample-ballot-list" class="ballot-scroll" role="region" aria-label="Sample ballot comparison" tabindex="0"></div>
         </details>
-      </section>
+      </details>
       <form id="predictions-ballot" aria-labelledby="your-ballot-title">
         <div class="prediction-panel-head">
           <h2 id="your-ballot-title">Your ballot</h2>
