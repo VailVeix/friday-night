@@ -8,7 +8,7 @@ const root=path.resolve(__dirname,'..');
 const qa=path.join(root,'.qa');fs.mkdirSync(qa,{recursive:true});
 const people=['Alex','Michelle'];
 const data={watch_details_version:2,items:[{id:'tv-test',title:'A test show',type:'tv',tmdb_id:42,year:'2020',created_at:'2020-01-01',watched:false}],people,votes:[{item_id:'tv-test',name:'Alex',interest:'hold'}],progress:[],seen:[]};
-const pizzaOrders=[{id:'11111111-1111-4111-8111-111111111111',restaurant:'Test pizza shop',ordered_on:'2026-12-04',reviews:[],items:[]}];
+const pizzaOrders=[{id:'11111111-1111-4111-8111-111111111111',restaurant:'Test pizza shop',ordered_on:'2026-12-04',total_cents:4000,reviews:[],items:[]}];
 let pizzaDeletes=0;
 let publicRosterRequests=0,listRequests=0;
 const server=http.createServer(async(req,res)=>{
@@ -25,6 +25,11 @@ const server=http.createServer(async(req,res)=>{
       assert.equal(body.p_order_id,pizzaOrders[0]?.id);
       pizzaDeletes++;
       pizzaOrders.pop();
+      return json(200,{people,orders:pizzaOrders});
+    }
+    if(requested.endsWith('/watch_pizza_history')&&body.p_action==='set_total'){
+      assert.equal(body.p_payload.id,pizzaOrders[0]?.id);
+      pizzaOrders[0].total_cents=body.p_payload.total_cents;
       return json(200,{people,orders:pizzaOrders});
     }
     if(body.p_action==='list'){
@@ -122,6 +127,15 @@ let chrome,ws;
     await evaluate('document.querySelector("#name").value="Alex";document.querySelector("#join-submit").click()');
     await waitFor(`location.pathname==='/${destination}.html'&&document.querySelector('${ready}')?.hidden===false`);
     if(destination==='pizza'){
+      assert.equal(await evaluate('document.querySelector(".pizza-total-edit").textContent'),'Edit');
+      assert.equal(await evaluate('document.querySelector("#pizza-total-form").hidden'),true);
+      await evaluate('document.querySelector(".pizza-total-edit").click()');
+      assert.equal(await evaluate('document.activeElement===document.querySelector("#pizza-total-form input")'),true);
+      await evaluate('const totalForm=document.querySelector("#pizza-total-form");totalForm.elements.total.value="39.50";totalForm.requestSubmit()');
+      await waitFor('document.querySelector("#pizza-status").textContent==="Order total saved."');
+      assert.equal(pizzaOrders[0].total_cents,3950);
+      assert.equal(await evaluate('document.querySelector("#pizza-total-form").hidden'),true);
+      assert.match(await evaluate('document.querySelector(".pizza-total-heading").textContent'),/\$39\.50/);
       await evaluate('document.querySelector(".pizza-delete summary").click();document.querySelector("[data-cancel-delete]").click()');
       assert.equal(pizzaDeletes,0);
       assert.equal(await evaluate('document.querySelector(".pizza-delete").open'),false);
