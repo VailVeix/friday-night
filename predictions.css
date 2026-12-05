@@ -1,0 +1,27 @@
+.predictions-page{max-width:720px;margin:auto;padding-bottom:24px}
+.predictions-heading{margin:22px 0 24px}
+.predictions-heading .eyebrow{margin:0 0 4px}
+.predictions-heading h1{font-size:clamp(1.65rem,5vw,2.25rem);line-height:1.1;margin:0 0 10px}
+.predictions-cast-link{display:inline-flex;align-items:center;min-height:44px;color:#d4baf5;font-size:15px}
+#predictions-load{color:var(--muted)}
+#predictions-load:empty{display:none}
+.predictions-sign-in{display:grid;gap:8px;max-width:360px}
+.predictions-sign-in input,.predictions-sign-in select,.prediction-queen select{background:#101014;border:1px solid #51515c;border-radius:7px;font-size:16px;padding:8px}
+.predictions-sign-in input,.predictions-sign-in select,.predictions-sign-in button{min-height:44px}
+.predictions-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--line);background:#19191e;border-radius:10px}
+.predictions-switch button,.prediction-answer{min-height:44px;background:transparent;border:1px solid transparent;color:#d0cdd7;border-radius:7px}
+.predictions-switch button[aria-pressed=true],.prediction-answer[aria-pressed=true]{border-color:#7954b8;background:#34264a;color:#fff}
+#predictions-ballot h2{font-size:21px;margin:20px 0 4px}
+.prediction-guide{margin:0 0 16px;color:var(--muted);font-size:15px}
+.prediction-fields{margin:0;padding:0;border:0;min-inline-size:0}
+.predictions-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;background:#19191e}
+.prediction-queen{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px}
+.prediction-queen+.prediction-queen{border-top:1px solid var(--line)}
+.prediction-queen label,.prediction-queen-name{font-size:16px;font-weight:650;overflow-wrap:anywhere}
+.prediction-queen select{min-height:44px;flex:none}
+.prediction-answers{display:flex;gap:4px;flex:none}
+.prediction-answer{border-color:#45414f;font-size:14px;padding:8px}
+.prediction-save{position:sticky;bottom:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:10px 10px 0 0;background:#19191e}
+.prediction-save p{font-size:14px;margin:0}
+.prediction-save p[role=status]{color:var(--muted)}
+.prediction-save button{min-height:44px;flex:none}

@@ -15,12 +15,14 @@ test('publishing requires a backend and rejects privileged keys',()=>{
   const jwt='header.'+Buffer.from(JSON.stringify({role:'service_role'})).toString('base64url')+'.signature';
   assert.throws(()=>build({SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:jwt}),/cannot be published/);
 });
-test('build includes series and only public website assets',()=>{
+test('build includes all public pages and no database files',()=>{
   const result=build({SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'});
-  assert.equal(result.copied.length,8);
+  assert.equal(result.copied.length,15);
   assert.ok(result.copied.some(p=>p.endsWith(require('node:path').join('admin','index.html'))));
   assert.ok(result.copied.some(p=>p.endsWith(require('node:path').join('admin','admin.js'))));
-  assert.ok(result.copied.some(p=>p.endsWith('series.js')));
+  for(const asset of ['series.js','site-nav.css','pizza.html','pizza.css','pizza.js','predictions.html','predictions.css','predictions.js']){
+    assert.ok(result.copied.some(p=>p.endsWith(asset)),asset);
+  }
   assert.ok(!result.copied.some(p=>p.endsWith('.sql')));
   assert.ok([...result.written.values()].some(s=>s.includes('sb_publishable_test')));
 });

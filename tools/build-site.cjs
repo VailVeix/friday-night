@@ -20,10 +20,14 @@ if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key) && !legacyAnon) {
 }
 const output = path.join(root, '_site');
 fs.mkdirSync(output, {recursive:true});
-const assets = ['index.html','style.css','app.js','seed.js','series.js'];
+const assets = [
+  'index.html','style.css','app.js','seed.js','series.js','site-nav.css',
+  'pizza.html','pizza.css','pizza.js',
+  'predictions.html','predictions.css','predictions.js'
+];
 for (const asset of assets) fs.copyFileSync(path.join(root, asset), path.join(output, asset));
 fs.mkdirSync(path.join(output,'admin'),{recursive:true});
 for(const asset of ['index.html','admin.js','admin.css'])fs.copyFileSync(path.join(root,'admin',asset),path.join(output,'admin',asset));
 fs.writeFileSync(path.join(output, 'config.js'), 'window.WATCH_CONFIG = '+JSON.stringify(config,null,2)+';\n');
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
-console.log('Prepared watch list and admin assets in _site/. Shared storage configured; no sample responses are uploaded.');
+console.log('Prepared Friday Night site assets in _site/.');

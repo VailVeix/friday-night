@@ -13,7 +13,7 @@
   const read = (storage, key, fallback) => {try {return JSON.parse(storage.getItem(key)) ?? fallback;} catch {return fallback;}};
   const savedSort=read(localStorage,'friday-sort','oldest');
   $('#sort').value=['oldest','newest','title','interest','unanswered'].includes(savedSort)?savedSort:'oldest';
-  let layout=read(localStorage,'friday-layout','list')==='grid'?'grid':'list';
+  let layout=read(localStorage,'friday-layout','grid')==='list'?'list':'grid';
   let showInitials=read(localStorage,'friday-show-initials',true)!==false;
   let name = read(localStorage, 'friday-name', '');
   let names = live?[]:["Alex","Lyss","Julie","Blue","Ashe","Amanda","Emi","Wils","Michelle"];
@@ -25,7 +25,7 @@
   let data = {items:[],votes:[],people:[]}, tonight = savedAttendees.length?savedAttendees:null, editing = null, results = [], syncing = false;
   let draftTonight=[...savedAttendees];
   let editingVote=null;
-  let view='browse', detailId=null, autoRunning=false, quickAdding=false, filtersOpen=false;
+  let view='browse', detailId=null, autoRunning=false, quickAdding=false, filtersOpen=true;
   const attempted=new Set();
   const tvShows=new Map();
   const filmMetadata=new Map(),filmLookups=new Map();
@@ -156,7 +156,7 @@
     const members=item.members||[item],ids=new Set(members.map(member=>member.id));
     const records=[...members.filter(member=>member.watched),...(data.progress||[]).filter(record=>record.name==='Group'&&ids.has(record.item_id))];
     const day=records.map(record=>record.watched_on).filter(value=>watchDay(value)).sort().at(-1);
-    return day?`<span class="watched-date">${item.members||!item.watched?'Last watched':'Watched'} <time datetime="${escape(day)}">${escape(watchDay(day))}</time></span>`:'<span class="watched-date">Watch date not recorded</span>';
+    return day?`<span class="watched-date">${item.members||!groupWatched(item)?'Last watched':'Watched'} <time datetime="${escape(day)}">${escape(watchDay(day))}</time></span>`:'<span class="watched-date">Watch date not recorded</span>';
   }
   function groupProgressDetails(item,key){const record=(data.progress||[]).find(p=>p.item_id===item.id&&p.film===key&&p.name==='Group');return record?watchDetails(record):'';}
   function entryRequired(){return live&&(!groupAuthorized||!name);}
@@ -193,10 +193,18 @@
   function voteEditActions(item,mine){return mine&&editingVote===item.id?'<div class="vote-edit-actions"><button type="button" class="secondary" data-cancel-vote>Cancel</button><button type="button" class="text-button" data-clear-vote>Clear response</button></div>':'';}
 
   function eligibleTonight(item){return tonight===null||!data.votes.some(v=>v.item_id===item.id&&(tonight.includes(v.name)?v.interest==='pass':v.interest==='hold'));}
-  function matchesView(item){return view==='personal'?hasSeen(item):view==='watched'?item.watched||completed(item,'Group')>0:!item.watched;}
+  function seriesCompleted(item){
+    if(item.type!=='series'||item.members)return false;
+    const checklist=films(item);
+    return checklist.length>0&&checklist.every(film=>done(item,film,'Group'));
+  }
+  function groupWatched(item){return item.watched||seriesCompleted(item);}
+  function matchesView(item){return view==='personal'?hasSeen(item):view==='watched'?groupWatched(item)||completed(item,'Group')>0:!groupWatched(item);}
   function render() {
     const locked=entryRequired();
-    $('main').hidden=locked;$('#identity').hidden=locked;
+    $('main').hidden=locked;$('#identity').hidden=locked||!!name;
+    $('#mobile-add-button').hidden=locked||!name;
+    $('#change-name').hidden=!name;
     if(locked){visibleTitles=[];$('#spin-wheel').disabled=true;$('#grid').innerHTML='';$('#attendees').innerHTML='';return;}
     $('#identity').value=name;
     $('#filters-panel').className='filters-panel'+(filtersOpen?' is-open':'');
@@ -252,7 +260,7 @@
       const poster=typeof item.poster_path==='string'&&/^\/[\w.-]+$/.test(item.poster_path)?`https://image.tmdb.org/t/p/w500${item.poster_path}`:'';
       const imdb=/^tt\d+$/.test(item.imdb_id||'')?`<a href="https://www.imdb.com/title/${item.imdb_id}/" target="_blank" rel="noopener">IMDb ↗</a>`:'';
       const tmdb=Number.isInteger(Number(item.tmdb_id))&&Number(item.tmdb_id)>0?`<a href="https://www.themoviedb.org/${item.type==='series'?'collection':item.type==='tv'?'tv':'movie'}/${Number(item.tmdb_id)}" target="_blank" rel="noopener">TMDB ↗</a>`:'';
-      return `<article class="card ${item.members?'collection-card':''}" data-id="${escape(item.id)}"><button type="button" data-open aria-label="Open ${escape(item.title)}" class="poster ${poster?'':'fallback'}" style="--poster-color:${['#ba02ee','#4502ee','#ee02ab','#ba02ee','#4502ee'][index%5]}">${poster?`<img src="${poster}" alt="${escape(item.title)} poster" loading="lazy">`:`<span aria-hidden="true">${escape(item.title.slice(0,1).toUpperCase())}</span>`}</button><div class="card-body"><h3><button class="title-link" data-open>${escape(displayTitle(item))}</button></h3><div class="meta"><span class="type-label">${types[item.type]||'FILM'}</span>${item.year?`<span>${escape(item.year)}</span>`:''}${view==='watched'||item.watched?watchedCardDate(item):''}${view==='watched'?'':`<span class="added-date">${dateLabel(item)}</span>`}</div>${item.members?'<button class="personal-seen" data-open>Choose a film</button>':`<button class="personal-seen" data-seen aria-pressed="${seen}" aria-label="${escape((seen?'Mark as not seen: ':'Mark as seen: ')+displayTitle(item)+(name?' for '+name:''))}" title="${escape(seen?'Seen by '+name+' — click to undo':name?'Mark as seen by '+name:'Choose your name first')}">${seen?'✓ Seen':'Mark as seen'}</button>`}${displayOverview(item)?`<p class="description">${escape(displayOverview(item))}</p>`:''}<div class="vote-controls response-panel" role="group" aria-label="Responses to ${escape(item.title)}">${responseBlocks(responsePeople,votes)}${mine&&editingVote!==item.id?`<div class="saved-response response-${mine}"><span>Your pick: ${escape(voteLabels[mine])}</span><span aria-hidden="true">&middot;</span><button class="edit-response" aria-label="Edit your response" title="Edit your response" data-edit-vote>Edit</button><small class="vote-consequence">${escape(voteHints[mine])}</small></div>`:`<div class="response-buttons">${Object.entries(voteLabels).map(([value,label])=>`<button data-vote="${value}" title="${escape(voteHints[value])}" aria-pressed="${mine===value}">${label}</button>`).join('')}</div>`}${voteEditActions(item,mine)}</div><div class="series-summary">${films(item).length?`<button class="series-progress-link" data-open>${films(item).length} films &middot; ${completed(item,'Group')} watched &middot; View films</button><p class="next-film">${escape(nextFilmLabel(item))}</p>`: ''}</div></div></article>`;
+      return `<article class="card ${item.members?'collection-card':''}" data-id="${escape(item.id)}"><button type="button" data-open aria-label="Open ${escape(item.title)}" class="poster ${poster?'':'fallback'}" style="--poster-color:${['#ba02ee','#4502ee','#ee02ab','#ba02ee','#4502ee'][index%5]}">${poster?`<img src="${poster}" alt="${escape(item.title)} poster" loading="lazy">`:`<span aria-hidden="true">${escape(item.title.slice(0,1).toUpperCase())}</span>`}</button><div class="card-body"><h3><button class="title-link" data-open>${escape(displayTitle(item))}</button></h3><div class="meta"><span class="type-label">${types[item.type]||'FILM'}</span>${item.year?`<span>${escape(item.year)}</span>`:''}${view==='watched'||item.watched?watchedCardDate(item):''}${view==='watched'?'':`<span class="added-date">${dateLabel(item)}</span>`}</div>${item.members?'<button class="personal-seen" data-open>Choose a film</button>':`<button class="personal-seen" data-seen aria-pressed="${seen}" aria-label="${escape((seen?'Mark as not seen: ':'Mark as seen: ')+displayTitle(item)+(name?' for '+name:''))}" title="${escape(seen?'Seen by '+name+' — click to undo':name?'Mark as seen by '+name:'Choose your name first')}">${seen?'✓ Seen':'Mark as seen'}</button>`}${displayOverview(item)?`<p class="description">${escape(displayOverview(item))}</p>`:''}<div class="vote-controls response-panel" role="group" aria-label="Responses to ${escape(item.title)}">${cardResponseBlocks(responsePeople,votes)}${mine&&editingVote!==item.id?`<div class="saved-response response-${mine}"><span>Your pick: ${escape(voteLabels[mine])}</span><span aria-hidden="true">&middot;</span><button class="edit-response" aria-label="Edit your response" title="Edit your response" data-edit-vote>Edit</button><small class="vote-consequence">${escape(voteHints[mine])}</small></div>`:`<div class="response-buttons">${Object.entries(voteLabels).map(([value,label])=>`<button data-vote="${value}" title="${escape(voteHints[value])}" aria-pressed="${mine===value}">${label}</button>`).join('')}</div>`}${voteEditActions(item,mine)}</div><div class="series-summary">${films(item).length?`<button class="series-progress-link" data-open>${films(item).length} films &middot; ${completed(item,'Group')} watched &middot; View films</button><p class="next-film">${escape(nextFilmLabel(item))}</p>`: ''}</div></div></article>`;
     }).join('');
     $('#attendees').innerHTML=names.length?names.map(n=>`<label class="check-label"><input type="checkbox" value="${escape(n)}" ${draftTonight.includes(n)?'checked':''}>${escape(n)}</label>`).join(''):'<p>Your friends appear here once they join and vote.</p>';
     $('#tonight-button').textContent=tonight===null?'Who’s here tonight?':`Tonight: ${tonight.length} joining`;
@@ -263,6 +271,10 @@
   }
   function responseBlocks(responsePeople,votes){
     return `<div class="people-responses">${responsePeople.map(person=>votes.find(v=>v.name===person)||{name:person,interest:'unanswered'}).map(v=>`<span class="person-response response-${v.interest}" tabindex="0" role="img" aria-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}" data-label="${escape(v.name)}: ${voteLabels[v.interest]||'Not answered'}${v.sample?' (sample)':''}">${escape(initials(v.name))}</span>`).join('')||'<span class="no-response">No responses yet</span>'}</div>`;
+  }
+  function cardResponseBlocks(responsePeople,votes){
+    const respondents=responsePeople.filter(person=>votes.some(vote=>vote.name===person));
+    return respondents.length?responseBlocks(respondents,votes):'';
   }
   function showWheelWinner(item){
     const title=displayTitle(item),poster=posterUrl(item),overview=displayOverview(item);
@@ -372,7 +384,7 @@
       }
       const selected=$('#name').value.trim().replace(/\s+/g,' ');
       if(!selected||!names.includes(selected))throw new Error('Please choose your name.');
-      name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
+      editingVote=null;name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
       if(!data.people.includes(name))data.people.push(name);$('#join-dialog').close();render();
     }
     catch(error){if(version===accessVersion)$('#join-error').textContent=error.message;}finally{button.disabled=false;}
@@ -381,6 +393,7 @@
   $('#leave').onclick=forgetDevice;
   $('#forget-device').onclick=forgetDevice;
   $('#forget-device').hidden=!live;
+  $('#change-name').onclick=()=>{$('#help-dialog').close();join();};
   $('#identity').onchange=()=>{
     editingVote=null;
     const selected=$('#identity').value;
@@ -419,7 +432,7 @@
     render();
   });
   $('#help-button').onclick=()=>$('#help-dialog').showModal();
-  $('#add-button').onclick=()=>{matchQueue=[];openAdd();};
+  $('#mobile-add-button').onclick=$('#add-button').onclick=()=>{matchQueue=[];openAdd();};
   $('#tonight-button').onclick=()=>{const panel=$('#tonight-panel');panel.hidden=!panel.hidden;if(!panel.hidden)draftTonight=[...(tonight||[])];$('#tonight-button').setAttribute('aria-expanded',String(!panel.hidden));render();};
   $('#attendees').onchange=()=>{draftTonight=Array.from($('#attendees').querySelectorAll('input:checked')).map(x=>x.value);render();};
   $('#remove-samples').onclick=()=>{data.votes=data.votes.filter(v=>!v.sample);persistDemo();render();};
@@ -612,12 +625,15 @@
     const parent=collections.find(c=>c.members.some(i=>i.id===item.id));
     const list=films(item);
     const shown=list.map((film,index)=>({film,index})).filter(({film})=>filmFilter==='all'||(filmFilter==='watched')===done(item,film,'Group'));
+    const history=seriesCompleted(item)&&!item.watched
+      ? '<p class="hint">All films watched by the group.</p>'+watchedCardDate(item)
+      : '<p class="hint">Move this '+(list.length?'series':'title')+' between the watch list and Watched.</p>'+(item.watched?watchDetails(item):'')+'<button class="secondary" data-archive>'+(item.watched?'Move back to watch list':'Mark group watched')+'</button>';
     $('#detail-content').innerHTML=(parent?`<p><button class="secondary" data-collection-back="${escape(parent.id)}">Back to ${escape(parent.title)}</button></p>`:'')+'<p class="eyebrow">'+types[item.type]+'</p><h2>'+escape(displayTitle(item))+'</h2><p class="detail-meta">'+dateLabel(item)+'</p>'+
       (displayOverview(item)?'<p>'+escape(displayOverview(item))+'</p>':'')+
       (live&&!item.tmdb_id?'<p><button class="secondary" data-match>Find a match</button></p>':'')+
       (item.imdb_id?'<a href="https://www.imdb.com/title/'+escape(item.imdb_id)+'/" target="_blank" rel="noopener">View on IMDb ↗</a>':'')+tvTracker(item)+
       (list.length?'<h3>Series progress</h3><p class="hint">'+escape(nextFilmLabel(item))+'</p><div class="film-filters" role="group" aria-label="Film progress filter">'+['all','remaining','watched'].map(value=>'<button class="secondary" data-film-filter="'+value+'" aria-pressed="'+(filmFilter===value)+'">'+({all:'All films',remaining:'Remaining',watched:'Watched'})[value]+'</button>').join('')+'</div>'+shown.map(({film:f,index})=>seriesFilmCard(item,f,index)).join(''):'')+
-      detailResponses(item)+'<div class="history-actions"><h3>Group watch history</h3><p class="hint">Move this '+(list.length?'series':'title')+' between the watch list and Watched.</p>'+(item.watched?watchDetails(item):'')+'<button class="secondary" data-archive>'+ (item.watched?'Move back to watch list':'Mark group watched')+'</button></div>';
+      detailResponses(item)+'<div class="history-actions"><h3>Group watch history</h3>'+history+'</div>';
   }
   $('#detail-content').onchange=async event=>{
     const memberInput=event.target.closest('[data-member-id]');

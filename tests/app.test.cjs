@@ -223,15 +223,15 @@ test('vote labels explain attendance and saved picks have a text Edit control',a
 });
 
 test('Filters stays open while changing categories and closes on toggle',()=>{
-  const h=harness();assert.equal(h.get('#filters-toggle')['aria-expanded'],'false');
-  h.get('#filters-toggle').onclick();h.tabs.find(t=>t.dataset.type==='movie').onclick();
+  const h=harness();assert.equal(h.get('#filters-toggle')['aria-expanded'],'true');
+  h.tabs.find(t=>t.dataset.type==='movie').onclick();
   assert.equal(h.get('#filters-panel').className,'filters-panel is-open');assert.equal(h.get('#filters-toggle').textContent,'Filters · Films');
   h.get('#filters-toggle').onclick();assert.equal(h.get('#filters-panel').className,'filters-panel');
   assert.equal(h.get('#filters-toggle')['aria-expanded'],'false');
 });
 
 test('layout and response initials preferences persist across filters and visits',()=>{
-  const h=harness();assert.equal(h.get('#grid').className,'grid');
+  const h=harness();assert.equal(h.get('#grid').className,'grid card-grid');
   h.get('#layout-grid').onclick();h.get('#show-initials').checked=false;h.get('#show-initials').listeners.change();
   h.tabs.find(t=>t.dataset.type==='series').onclick();
   assert.equal(h.get('#grid').className,'grid card-grid hide-initials');
@@ -304,7 +304,7 @@ test('Watched cards show group watch dates instead of added dates, including und
   const h=harness({},undefined,{items:[
     {id:'dated',title:'Dated film',type:'movie',watched:true,watched_on:'2026-11-20',created_at:'2026-01-01'},
     {id:'legacy',title:'Older watch',type:'movie',watched:true,created_at:'2026-01-01'},
-    {id:'series',title:'Partially watched series',type:'series',films:[['First film',2020]],watched:false,created_at:'2026-01-01'}
+    {id:'series',title:'Partially watched series',type:'series',films:[['First film',2020],['Second film',2021]],watched:false,created_at:'2026-01-01'}
   ],votes:[],people:[],progress:[{item_id:'series',name:'Group',film:'First film (2020)',watched_on:'2026-11-22'}]});
   h.views.find(v=>v.dataset.view==='watched').onclick();
   const cards=h.get('#grid').innerHTML;
@@ -330,6 +330,31 @@ test('group checklist dates and attendee snapshots survive duplicate saves',asyn
   assert.deepEqual(h.data().progress.find(p=>p.name==='Group'),saved,'A duplicate check must retain the original date and attendees');
   await toggle('Alex',true);assert.equal(h.data().progress.find(p=>p.name==='Alex').watched_at,undefined,'Personal progress does not record group attendance');
   await toggle('Group',false);assert.ok(!h.data().progress.some(p=>p.name==='Group'));assert.ok(h.data().progress.some(p=>p.name==='Alex'));
+});
+
+test('a film series moves to Watched when the group completes the checklist and returns when a film is unchecked',async()=>{
+  const h=harness({},undefined,{
+    items:[{id:'series',title:'Test series',type:'series',films:[['First film',2020],['Second film',2021]],watched:false}],
+    votes:[],people:[],progress:[{item_id:'series',name:'Group',film:'First film (2020)'}]
+  });
+  await h.join('Alex');
+  const card=()=>h.get('#grid').innerHTML.includes('data-id="series"');
+  const toggle=async(person,checked)=>{
+    const input={dataset:{film:'1',person},checked,disabled:false};
+    await h.get('#detail-content').onchange({target:{matches:()=>false,closest:selector=>selector==='[data-film]'?input:null}});
+  };
+  await openCard(h,'series');
+  await toggle('Alex',true);
+  assert.equal(card(),true);
+  await toggle('Group',true);
+  assert.equal(card(),false);
+  assert.equal(h.get('#spin-wheel').disabled,true);
+  h.views[1].onclick();
+  assert.equal(card(),true);
+  await openCard(h,'series');
+  await toggle('Group',false);
+  h.views[0].onclick();
+  assert.equal(card(),true);
 });
 
 test('live group watches send the applied snapshot and reject an unmigrated backend',async()=>{
@@ -432,7 +457,8 @@ test('bulk unmatched titles open a queue that advances with a match or skip',asy
   assert.equal(items.length,2);
 });
 test('tonight excludes absent Absolutely picks and shows only selected people',async()=>{
-  const h=harness();const id=h.context.window.WATCH_SEED[0].id;await h.join('Alex');await h.vote(id,'hold');await h.join('Lyss');
+  const h=harness();const [first,second]=h.context.window.WATCH_SEED;
+  const id=first.id;await h.join('Alex');await h.vote(id,'hold');await h.join('Lyss');await h.vote(second.id,'interested');
   h.get('#tonight-button').onclick();
   h.get('#attendees').querySelectorAll=()=>[{value:'Lyss'}];h.get('#attendees').onchange();h.get('#tonight-apply').onclick();
   assert.ok(!h.get('#grid').innerHTML.includes('data-id="'+id+'"'));
@@ -441,8 +467,9 @@ test('tonight excludes absent Absolutely picks and shows only selected people',a
   h.get('#attendees-none').onclick();h.get('#tonight-apply').onclick();
   assert.ok(h.get('#grid').innerHTML.includes('data-id="'+id+'"'));
   assert.ok(h.get('#grid').innerHTML.includes('aria-label="Alex:'));
-  assert.ok(h.get('#grid').innerHTML.includes('aria-label="Wils:'));
-  assert.ok(h.get('#grid').innerHTML.includes('aria-label="Michelle:'));
+  assert.doesNotMatch(h.get('#grid').innerHTML,/response-unanswered|aria-label="(?:Wils|Michelle):/);
+  h.get('#layout-list').onclick();
+  assert.doesNotMatch(h.get('#grid').innerHTML,/response-unanswered/);
 });
 test('new members can vote and attendance applies Nope and Absolutely rules',async()=>{
   const h=harness(),id=h.context.window.WATCH_SEED[0].id;
@@ -506,7 +533,9 @@ test('admin-added people appear in both name menus, responses and attendance',as
   assert.ok(!h.get('#name').innerHTML.includes('Jo &lt;friend&gt;'));assert.ok(!h.get('#identity').innerHTML.includes('Jo &lt;friend&gt;'));
   await h.join('Jo <friend>','test-code');
   assert.ok(h.get('#name').innerHTML.includes('Jo &lt;friend&gt;'));assert.ok(h.get('#identity').innerHTML.includes('Jo &lt;friend&gt;'));
-  assert.ok(h.get('#grid').innerHTML.includes('aria-label="Jo &lt;friend&gt;: Not answered'));
+  assert.ok(h.get('#identity').hidden);
+  assert.ok(!h.get('#mobile-add-button').hidden);
+  assert.ok(!h.get('#grid').innerHTML.includes('aria-label="Jo &lt;friend&gt;: Not answered'));
   assert.ok(h.get('#attendees').innerHTML.includes('Jo &lt;friend&gt;'));
   await h.vote('test-title','interested');assert.equal(vote.name,'Jo <friend>');
 });

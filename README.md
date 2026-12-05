@@ -75,6 +75,8 @@ For group watch dates and attendees, run `supabase/watch-history-migration.sql` 
 
 For a fresh installation, `schema.sql` includes series progress and IDC. Follow it with `admin-migration.sql` and `personal-seen-migration.sql`; the older progress and IDC migrations are unnecessary.
 
+Run `supabase/pizza-migration.sql` and `supabase/predictions-migration.sql` in **Supabase → SQL Editor** before publishing Pizza and Predictions. Both use the existing group code and roster. Pizza's receipt import fills an editable form from pasted text. Predictions seeds the Season 19 cast and stores each person's two ballots under their group roster entry.
+
 Existing older installations can run `progress-migration.sql` and `idc-migration.sql`. Rerunning `seed.sql` updates reviewed catalog fields by stable ID without resetting votes or watch status. It can overwrite edited imported title names; inspect before running.
 
 Use Supabase database exports/backups for shared data. No backup-export button is present in the interface. To change the private group code, use the commented SQL example at the end of `schema.sql`; existing tabs must then enter the new code. Older installations with a 16-character minimum can run `group-code-length-migration.sql` to accept 8–100 characters. The live deployment already has this migration.
@@ -94,7 +96,7 @@ node tests/browser-check.cjs "C:\Program Files\Google\Chrome\Application\chrome.
 
 The browser check uses a separate temporary server and Chrome profile, saves screenshots in ignored `.qa/`, and exercises the current interface, fake data removal, attendance rules, editing votes, IDC persistence, watch history, series progress, and the help popup.
 
-The watch-history database check uses Docker and a local `postgres:17` image. It creates a disposable container with no network or exposed ports, runs all five database suites plus legacy-data and repeat-migration checks, and removes the container afterward. It never connects to the shared Supabase project.
+The database check uses Docker and a local `postgres:17` image. It creates a disposable container with no network or exposed ports, runs the database test suites and repeat-migration checks, and removes the container afterward.
 
 `tests/database.test.sql` verifies the schema and API in a disposable PostgreSQL database. It expects the test-only code `friday-night-test-code-only`, the Supabase-like `anon` and `authenticated` roles, and the schema/seed already loaded. Never run that test against a real shared project: it writes test records.
 

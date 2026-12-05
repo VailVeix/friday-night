@@ -136,6 +136,11 @@ body{font-size:16px}.card{grid-template-columns:112px minmax(0,1fr);gap:24px;pad
 .wheel-winner-description{margin:0 0 16px;line-height:1.5;overflow-wrap:anywhere}
 #wheel-winner .people-responses{justify-content:center}
 .tabs [aria-pressed=false] .category-check{display:none}
+#mobile-add-button{display:none}
+@media(max-width:680px){
+  #mobile-add-button{display:block;min-height:44px;flex-shrink:0;margin-left:auto;padding:8px 12px;font-size:14px;white-space:nowrap}
+  .heading-actions:has(#add-button){display:none}
+}
 #wheel-title{margin:0}
 #wheel-summary{margin:8px 0 0}
 .wheel-result:empty{margin:0;min-height:0}

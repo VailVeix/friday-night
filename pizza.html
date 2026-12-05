@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101014">
+  <title>Pizza Tracker · Friday Night</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="site-nav.css">
+  <link rel="stylesheet" href="pizza.css">
+  <script src="config.js" defer></script>
+  <script src="pizza.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="index.html"><span class="brand-icon" aria-hidden="true">✳</span> friday night<span class="brand-dot">.</span></a></header>
+  <main class="pizza-page">
+    <nav class="site-nav" aria-label="Friday Night">
+      <a href="index.html">Watch list</a>
+      <a href="pizza.html" aria-current="page">Pizza</a>
+      <a href="predictions.html">Predictions</a>
+    </nav>
+    <div class="pizza-heading">
+      <h1>Pizza Tracker</h1>
+      <button type="button" class="primary" id="pizza-add" aria-expanded="false" aria-controls="pizza-order" hidden>Add order</button>
+    </div>
+    <p id="pizza-status" role="status">Loading orders…</p>
+    <p id="pizza-entry" hidden><a href="index.html">Join the group from the Watch list</a> to view and rate pizza orders.</p>
+    <form id="pizza-identity" hidden>
+      <label for="pizza-name">Your name</label>
+      <select id="pizza-name" required><option value="">Choose your name</option></select>
+      <button type="submit" class="primary">Continue</button>
+    </form>
+    <section id="pizza-order" class="pizza-panel" aria-labelledby="pizza-order-title" hidden>
+      <h2 id="pizza-order-title">Add an order</h2>
+      <details id="pizza-import">
+        <summary>Paste a receipt</summary>
+        <label for="pizza-receipt">Copy the restaurant and pizza lines from Grubhub or another receipt.</label>
+        <textarea id="pizza-receipt" rows="4" maxlength="12000" placeholder="Restaurant: Main Street Pizza&#10;1 × Large pepperoni pizza $18.00"></textarea>
+        <button id="pizza-preview" class="secondary" type="button">Fill order from receipt</button>
+        <p id="pizza-preview-status" role="status"></p>
+      </details>
+      <form id="pizza-order-form">
+        <div class="pizza-form-row">
+          <label>Restaurant <input name="restaurant" required maxlength="120" autocomplete="off"></label>
+          <label>Order date <input name="ordered_on" required type="date"></label>
+        </div>
+        <label>Pizza names <span class="pizza-muted">(one per line)</span>
+          <textarea name="items" required rows="3" maxlength="4000" placeholder="Large pepperoni&#10;Mushroom and olive"></textarea>
+        </label>
+        <p class="pizza-form-error error" role="alert"></p>
+        <div class="pizza-actions">
+          <button type="submit" class="primary">Save order</button>
+          <button id="pizza-cancel" type="button" class="secondary">Cancel</button>
+        </div>
+      </form>
+    </section>
+    <div id="pizza-orders"></div>
+  </main>
+</body>
+</html>

@@ -26,7 +26,7 @@ const file=name=>fs.readFileSync(path.join(root,name),'utf8');
   sql(file('supabase/seed.sql'));
   sql("insert into watch_private.votes(item_id,name,interest) values('00000000-0000-4000-8000-000000000001','Alex','hold');");
   sql("insert into watch_private.items(id,title,type,watched) values('88888888-8888-4888-8888-888888888888','Legacy watched fixture','movie',true);");
-  for(const name of ['admin','personal-seen','watch-history'])sql(file('supabase/'+name+'-migration.sql'));
+  for(const name of ['admin','personal-seen','watch-history','predictions'])sql(file('supabase/'+name+'-migration.sql'));
   // Simulate the previous public-roster installation, then apply the upgrade twice.
   sql('grant execute on function public.watch_people() to public, anon, authenticated;');
   for(let n=0;n<2;n++)sql(file('supabase/private-roster-migration.sql'));
@@ -38,6 +38,8 @@ const file=name=>fs.readFileSync(path.join(root,name),'utf8');
     const source=file('tests/'+name+'.test.sql');
     sql(name==='watch-history-database'?source:"begin; select set_config('friday.test_group','friday-night-test-code-only',true);\n"+source+'\nrollback;');console.log('PASS: '+name);
   }
+  sql(file('tests/predictions-database.test.sql'));
+  console.log('PASS: predictions-database');
   sql("select public.watch_api('friday-night-test-code-only','watched','{\"id\":\"00000000-0000-4000-8000-000000000001\",\"watched\":true,\"attendees\":[\"Alex\"],\"recorded_by\":\"Alex\"}');");
   const snapshot=sql("select public.watch_api('friday-night-test-code-only','list');");
   sql(file('supabase/watch-history-migration.sql'));
