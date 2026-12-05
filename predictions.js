@@ -14,6 +14,13 @@
   const ballotForm=$('#predictions-ballot');
   const queenList=$('#prediction-queens');
   const ballotStatus=$('#prediction-status');
+  // Season 19 promo portraits by MTV / World of Wonder, supplied to Them.
+  const portraitIds={
+    'aggy-dune':68823145,'apple-aday':68823146,'bea-effay':68823148,'eda-mame':68823161,
+    fabi:68823166,'julie-j':68823167,'lisa-jalopy':68823192,'orusha-san-miguel':68823253,
+    'queen-onya':68823193,'safari-kelli':68823194,'tammy-fay-carrington':68823195,
+    'the-girl-named-jack':68823199,'trudy-tective':68823201,'vanity-unfair':68823204
+  };
   let code=read(localStorage,'friday-code')||read(sessionStorage,'friday-code');
   let person=read(localStorage,'friday-name');
   let cast=[],ballots=[],ranking=[],guesses={},dirty=false;
@@ -41,6 +48,21 @@
     return element;
   }
 
+  function queenLabel(tag,{id,name}){
+    const label=node(tag,name,'prediction-queen-name');
+    if(!Object.hasOwn(portraitIds,id))return label;
+    const photo=node('img','','prediction-portrait');
+    photo.alt='';
+    photo.width=42;
+    photo.height=48;
+    photo.loading='lazy';
+    photo.decoding='async';
+    photo.addEventListener('error',()=>{photo.hidden=true;},{once:true});
+    photo.src=`https://www.them.us/media-library/${id}.jpg?id=${portraitIds[id]}&width=144`;
+    label.prepend(photo);
+    return label;
+  }
+
   function updateBallot(){
     for(const input of queenList.querySelectorAll('input')){
       const index=ranking.indexOf(input.dataset.queen);
@@ -57,7 +79,7 @@
   function buildBallot(){
     const rows=cast.map(queen=>{
       const row=node('li','','prediction-queen');
-      const name=node('label',queen.name,'prediction-queen-name');
+      const name=queenLabel('label',queen);
       const rank=node('input');
       rank.id='rank-'+queen.id;
       rank.dataset.queen=queen.id;
@@ -92,7 +114,7 @@
     const existing=list.querySelector('details');
     const opened=new Set([...list.querySelectorAll('details[open]')].map(card=>card.dataset.person));
     const firstOther=entries.find(ballot=>ballot.name!==person)||entries[0];
-    const queens=new Map(cast.map(queen=>[queen.id,queen.name]));
+    const queens=new Map(cast.map(queen=>[queen.id,queen]));
     list.replaceChildren(...entries.map(ballot=>{
       const card=node('details','','group-ballot');
       card.dataset.person=ballot.name;
@@ -109,7 +131,7 @@
         const row=node('li');
         const rankLabel=node('span',rank===null?'–':String(rank),'group-rank');
         rankLabel.setAttribute('aria-label',rank===null?'Unranked':'Rank '+rank);
-        row.append(rankLabel,node('span',queens.get(queen)));
+        row.append(rankLabel,queenLabel('span',queens.get(queen)||{id:queen,name:queen}));
         if(guessed.includes(queen))row.append(node('span','Bitch','group-answer'));
         results.append(row);
       }

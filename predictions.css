@@ -25,6 +25,17 @@
   margin: 0;
 }
 
+.predictions-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.predictions-photo-credit {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .predictions-cast-link,
 .predictions-group-jump {
   display: inline-flex;
@@ -137,10 +148,29 @@
 }
 
 .prediction-queen-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   font-size: 15px;
   font-weight: 650;
   line-height: 1.25;
   overflow-wrap: anywhere;
+}
+
+.prediction-portrait {
+  flex: none;
+  width: 42px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: center 25%;
+  background: #292433;
+}
+
+.group-predictions .prediction-portrait {
+  width: 32px;
+  height: 38px;
 }
 
 .prediction-queen input {
@@ -274,7 +304,7 @@
 
   .prediction-queen,
   .predictions-columns {
-    grid-template-columns: minmax(0, 1fr) 56px 98px;
+    grid-template-columns: minmax(0, 1fr) 50px 75px;
     gap: 8px;
     padding-inline: 10px;
   }
