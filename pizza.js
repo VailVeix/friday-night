@@ -195,17 +195,7 @@ function startPizzaTracker() {
       <h2 tabindex="-1">${escape(order.restaurant)}</h2>
       <time datetime="${escape(order.ordered_on)}">${escape(orderDate(order))}</time>
     </div>
-    <div class="pizza-total">
-      <div class="pizza-total-heading">
-        <span>Order total${order.total_cents==null?'':' · '+escape(currency.format(order.total_cents/100))}</span>
-        <button type="button" class="secondary pizza-total-edit" aria-expanded="false" aria-controls="pizza-total-form">${order.total_cents==null?'Add total':'Edit'}</button>
-      </div>
-      <form id="pizza-total-form" class="pizza-total-form" hidden>
-        <label>Order total (USD) <input name="total" inputmode="decimal" maxlength="12" placeholder="e.g. 29.98" value="${order.total_cents==null?'':(order.total_cents/100).toFixed(2)}"></label>
-        <button type="submit" class="secondary">Save total</button>
-        <p class="pizza-form-error error" role="alert"></p>
-      </form>
-    </div>
+    ${order.total_cents==null?'':`<p class="pizza-total">Order total <strong>${escape(currency.format(order.total_cents/100))}</strong></p>`}
     ${renderReview({id:order.id,label:'Overall order'},order.reviews,'order')}
     <div class="pizza-items">${order.items.map(item=>renderReview(item,item.reviews,'pizza')).join('')}</div>
     <details class="pizza-delete">
@@ -229,7 +219,7 @@ function startPizzaTracker() {
       ? [button,$('#pizza-cancel')].filter(Boolean)
       : [add,...workspace.querySelectorAll('button:not([disabled]), textarea, input')];
     controls.forEach(control=>{control.disabled=true;});
-    status.textContent=action==='add'?'Saving order…':action==='set_total'?'Saving total…':action==='delete'?'Deleting order…':'Saving review…';
+    status.textContent=action==='add'?'Saving order…':action==='delete'?'Deleting order…':'Saving review…';
     try {
       data=await request(action,payload);
       onSuccess();
@@ -348,20 +338,6 @@ function startPizzaTracker() {
   }
 
   selected.onclick=event=>{
-    const editTotal=event.target.closest('.pizza-total-edit');
-    if(editTotal){
-      const form=$('#pizza-total-form');
-      const opening=form.hidden;
-      form.hidden=!opening;
-      editTotal.setAttribute('aria-expanded',String(opening));
-      editTotal.textContent=opening?'Cancel':data.orders.find(order=>order.id===selectedOrderId)?.total_cents==null?'Add total':'Edit';
-      if(opening)form.elements.total.focus();
-      else{
-        form.reset();
-        form.querySelector('.pizza-form-error').textContent='';
-      }
-      return;
-    }
     const cancel=event.target.closest('[data-cancel-delete]');
     if(cancel){
       const confirmation=cancel.closest('.pizza-delete');
@@ -386,20 +362,6 @@ function startPizzaTracker() {
         order.items.forEach(item=>noteDrafts.delete('pizza:'+item.id));
         render('Order deleted.');
         (selected.querySelector('h2')||add).focus();
-      });
-      return;
-    }
-    if (event.target.matches('.pizza-total-form')) {
-      event.preventDefault();
-      const error=event.target.querySelector('.pizza-form-error');
-      const total=orderTotalCents(event.target.elements.total.value);
-      if (total===undefined) {
-        error.textContent='Enter an order total from $0 to $99,999.99.';
-        return;
-      }
-      save('set_total',{id:selectedOrderId,name,total_cents:total},event.submitter,error,()=>{
-        render('Order total saved.');
-        selected.querySelector('.pizza-total-edit').focus({preventScroll:true});
       });
       return;
     }

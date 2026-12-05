@@ -27,11 +27,6 @@ const server=http.createServer(async(req,res)=>{
       pizzaOrders.pop();
       return json(200,{people,orders:pizzaOrders});
     }
-    if(requested.endsWith('/watch_pizza_history')&&body.p_action==='set_total'){
-      assert.equal(body.p_payload.id,pizzaOrders[0]?.id);
-      pizzaOrders[0].total_cents=body.p_payload.total_cents;
-      return json(200,{people,orders:pizzaOrders});
-    }
     if(body.p_action==='list'){
       listRequests++;
       if(requested.endsWith('/watch_pizza_history'))return json(200,{people,orders:pizzaOrders});
@@ -127,15 +122,9 @@ let chrome,ws;
     await evaluate('document.querySelector("#name").value="Alex";document.querySelector("#join-submit").click()');
     await waitFor(`location.pathname==='/${destination}.html'&&document.querySelector('${ready}')?.hidden===false`);
     if(destination==='pizza'){
-      assert.equal(await evaluate('document.querySelector(".pizza-total-edit").textContent'),'Edit');
-      assert.equal(await evaluate('document.querySelector("#pizza-total-form").hidden'),true);
-      await evaluate('document.querySelector(".pizza-total-edit").click()');
-      assert.equal(await evaluate('document.activeElement===document.querySelector("#pizza-total-form input")'),true);
-      await evaluate('const totalForm=document.querySelector("#pizza-total-form");totalForm.elements.total.value="39.50";totalForm.requestSubmit()');
-      await waitFor('document.querySelector("#pizza-status").textContent==="Order total saved."');
-      assert.equal(pizzaOrders[0].total_cents,3950);
-      assert.equal(await evaluate('document.querySelector("#pizza-total-form").hidden'),true);
-      assert.match(await evaluate('document.querySelector(".pizza-total-heading").textContent'),/\$39\.50/);
+      assert.match(await evaluate('document.querySelector(".pizza-total").textContent'),/\$40\.00/);
+      assert.equal(await evaluate('!!document.querySelector("#pizza-selected input[name=total]")'),false);
+      assert.equal(await evaluate('!!document.querySelector("#pizza-order-form input[name=total]")'),true);
       await evaluate('document.querySelector(".pizza-delete summary").click();document.querySelector("[data-cancel-delete]").click()');
       assert.equal(pizzaDeletes,0);
       assert.equal(await evaluate('document.querySelector(".pizza-delete").open'),false);

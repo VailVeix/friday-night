@@ -79,12 +79,8 @@
 .pizza-order-heading { margin-bottom: 12px; }
 .pizza-order-heading h2 { overflow-wrap: anywhere; }
 .pizza-order-heading h2:focus { outline: none; }
-.pizza-total{margin:0 0 12px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.pizza-total-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;font-weight:650}
-.pizza-total-edit{min-height:44px;flex-shrink:0}
-.pizza-total-form{display:flex;align-items:end;flex-wrap:wrap;gap:8px;padding-bottom:12px}
-.pizza-total-form label{max-width:180px}
-.pizza-total-form .pizza-form-error{flex-basis:100%}
+.pizza-total{margin:0 0 12px;color:var(--muted)}
+.pizza-total strong{margin-left:8px;color:var(--ink)}
 .pizza-delete{margin-top:16px;padding:0 12px;border-top:1px solid var(--line)}
 .pizza-delete summary{color:#ff9db3;font-weight:650}
 .pizza-delete-form p{margin:0 0 8px}
