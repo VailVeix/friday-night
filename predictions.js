@@ -16,6 +16,7 @@
   };
   const code=session.code(),person=session.name();
   let cast=[],ballots=[],ranking=[],guesses={},dirty=false;
+  const bitchCount=count=>`${count} ${count===1?'bitch':'bitches'}`;
 
   async function api(action,payload={}){
     const response=await fetch(config.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/predictions_board',{
@@ -64,7 +65,7 @@
       button.setAttribute('aria-pressed',String(guesses[button.dataset.queen]===true));
     }
     const ranked=ranking.filter(Boolean).length,guessed=Object.keys(guesses).length;
-    $('#prediction-progress').textContent=`${ranked}/${cast.length} ranked · ${guessed} tagged`;
+    $('#prediction-progress').textContent=`${ranked}/${cast.length} ranked · ${bitchCount(guessed)}`;
     $('#save-predictions').disabled=!dirty;
   }
 
@@ -115,7 +116,7 @@
       const guessed=Object.keys(ballot.guesses).filter(queen=>ballot.guesses[queen]===true);
       const summary=node('summary');
       summary.append(node('strong',ballot.name===person?`${ballot.name} (you)`:ballot.name));
-      summary.append(node('span',`${ranked.length} ranked · ${guessed.length} tagged`));
+      summary.append(node('span',`${ranked.length} ranked · ${bitchCount(guessed.length)}`));
 
       const unranked=guessed.filter(queen=>!ballot.ranking.includes(queen)).map(queen=>[queen,null]);
       const results=node('ul','','group-predictions');
