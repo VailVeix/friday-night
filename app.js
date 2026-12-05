@@ -4,6 +4,7 @@
   const $ = s => document.querySelector(s);
   const config = window.WATCH_CONFIG || {};
   const live = !!(config.supabaseUrl && config.supabasePublishableKey);
+  const showTestingNameSwitch = true;
   const types = {movie:'FILM',series:'FILM SERIES',tv:'TV SHOW'};
   const categoryLabels={movie:'Films',series:'Film series',tv:'TV shows'};
   const selectedCategories=new Set();
@@ -211,7 +212,7 @@
   function matchesView(item){return view==='personal'?hasSeen(item):view==='watched'?groupWatched(item)||completed(item,'Group')>0:!groupWatched(item);}
   function render() {
     const locked=entryRequired();
-    $('main').hidden=locked;$('#identity').hidden=locked||!!name;
+    $('main').hidden=locked;$('#identity').hidden=locked||(!showTestingNameSwitch&&!!name);
     $('#mobile-add-button').hidden=locked||!name;
     if(locked){visibleTitles=[];$('#spin-wheel').disabled=true;$('#grid').innerHTML='';$('#attendees').innerHTML='';return;}
     $('#identity').value=name;
@@ -412,6 +413,12 @@
     pendingOnly=false;
     const selected=$('#identity').value;
     if(live&&!groupAuthorized){join();return;}
+    if(live){
+      if(!showTestingNameSwitch||!names.includes(selected)||selected===name){$('#identity').value=name;return;}
+      localStorage.setItem('friday-name',JSON.stringify(selected));
+      location.reload();
+      return;
+    }
     name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
     if(name&&!data.people.includes(name))data.people.push(name);
     render();
