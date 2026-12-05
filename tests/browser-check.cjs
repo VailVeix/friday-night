@@ -46,7 +46,7 @@ let chrome,ws;
   await waitFor('!document.querySelector("#join-dialog").open');
   assert.equal(await evaluate('document.querySelector(".vote-controls").hidden'),false);
   assert.equal(await evaluate('document.querySelectorAll(".card .person-response").length>0&&document.querySelectorAll(".card .response-unanswered").length===0'),true);
-  assert.equal(await evaluate('document.querySelector("#identity").hidden'),false,'Testing name selector remains available after choosing');
+  assert.equal(await evaluate('document.querySelector("#identity").hidden'),true,'Name selector is hidden after choosing');
   assert.equal(await evaluate('["#identity","#name"].every(s=>["Wils","Michelle"].every(n=>Array.from(document.querySelector(s).options).some(o=>o.value===n)))'),true);
   await evaluate('document.querySelector("#remove-samples")?.click();document.querySelector(".card [data-edit-vote]")?.click();document.querySelector(".card [data-vote=hold]").click()');
   await waitFor('document.querySelector(".card .saved-response").classList.contains("response-hold")&&!document.querySelector(".card").querySelector("[data-vote]")');
@@ -124,7 +124,7 @@ let chrome,ws;
   assert.equal(await evaluate('getComputedStyle(document.querySelector("#filters-panel")).display'),'flex','Mobile Filters starts expanded');
   await evaluate('document.querySelector("#identity").value="Alex";document.querySelector("#identity").dispatchEvent(new Event("change"))');
   assert.equal(await evaluate('document.querySelector(".topbar").contains(document.querySelector("#mobile-add-button"))&&getComputedStyle(document.querySelector("#mobile-add-button")).display!=="none"&&document.querySelector("#add-button").getClientRects().length===0'),true,'Mobile Add title lives in the header');
-  assert.equal(await evaluate(`['#identity','#mobile-add-button','.site-nav'].every(selector=>{
+  assert.equal(await evaluate(`['#mobile-add-button','.site-nav'].every(selector=>{
     const rect=document.querySelector(selector).getBoundingClientRect();
     return rect.width>0&&rect.right<=document.documentElement.clientWidth;
   })`),true,'Mobile header actions fit on screen');

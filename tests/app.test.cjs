@@ -615,7 +615,7 @@ test('admin-added people appear in both name menus, responses and attendance',as
   assert.ok(!h.get('#name').innerHTML.includes('Jo &lt;friend&gt;'));assert.ok(!h.get('#identity').innerHTML.includes('Jo &lt;friend&gt;'));
   await h.join('Jo <friend>','test-code');
   assert.ok(h.get('#name').innerHTML.includes('Jo &lt;friend&gt;'));assert.ok(h.get('#identity').innerHTML.includes('Jo &lt;friend&gt;'));
-  assert.equal(h.get('#identity').hidden,false);
+  assert.equal(h.get('#identity').hidden,true);
   assert.ok(!h.get('#mobile-add-button').hidden);
   assert.ok(!h.get('#grid').innerHTML.includes('aria-label="Jo &lt;friend&gt;: Not answered'));
   assert.ok(h.get('#attendees').innerHTML.includes('Jo &lt;friend&gt;'));
