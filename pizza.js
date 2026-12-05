@@ -81,13 +81,9 @@ else startPizzaTracker();
 function startPizzaTracker() {
   const $=selector=>document.querySelector(selector);
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  const read=(store,key)=>{
-    try { return JSON.parse(store.getItem(key)); }
-    catch { return null; }
-  };
   const config=window.WATCH_CONFIG||{};
-  const code=read(localStorage,'friday-code')||read(sessionStorage,'friday-code');
-  const identity=$('#pizza-identity');
+  const session=window.FridaySession;
+  const code=session.code(),name=session.name();
   const status=$('#pizza-status');
   const editor=$('#pizza-order');
   const form=$('#pizza-order-form');
@@ -101,7 +97,6 @@ function startPizzaTracker() {
   const dateFormat=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'});
   const currency=new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'});
   const noteDrafts=new Map();
-  let name=read(localStorage,'friday-name')||'';
   let data={people:[],orders:[]};
   let orderId, selectedOrderId, busy=false;
   history.open=!mobile.matches;
@@ -365,36 +360,22 @@ function startPizzaTracker() {
     saveReview(card,event.submitter,rating,event.target.elements.notes.value.trim());
   };
 
-  identity.onsubmit=event=>{
-    event.preventDefault();
-    name=$('#pizza-name').value;
-    if (!data.people.includes(name)) return;
-    try { localStorage.setItem('friday-name',JSON.stringify(name)); } catch {}
-    identity.hidden=true;
-    render();
-  };
-
   async function load() {
     if (!config.supabaseUrl||!config.supabasePublishableKey) {
       status.textContent='Shared pizza storage is unavailable.';
       return;
     }
-    if (!code) {
-      status.textContent='';
-      $('#pizza-entry').hidden=false;
+    if (!code||!name) {
+      session.join('pizza');
       return;
     }
     try {
       data=await request('list');
       if (data.people.includes(name)) render();
-      else {
-        status.textContent='';
-        $('#pizza-name').insertAdjacentHTML('beforeend',data.people.map(person=>`<option value="${escape(person)}">${escape(person)}</option>`).join(''));
-        identity.hidden=false;
-      }
+      else session.join('pizza');
     } catch (error) {
       status.textContent=error.message;
-      if (error.message==='Invalid group code') $('#pizza-entry').hidden=false;
+      if (error.message==='Invalid group code') session.join('pizza');
     }
   }
   load();

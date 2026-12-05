@@ -15,11 +15,12 @@
   $('#sort').value=['oldest','newest','title','interest','unanswered'].includes(savedSort)?savedSort:'oldest';
   let layout=read(localStorage,'friday-layout','grid')==='list'?'list':'grid';
   let showInitials=read(localStorage,'friday-show-initials',true)!==false;
-  let name = read(localStorage, 'friday-name', '');
+  const session=window.FridaySession;
+  let name = session.name();
   let names = live?[]:["Alex","Lyss","Julie","Blue","Ashe","Amanda","Emi","Wils","Michelle"];
   let groupAuthorized=!live, accessVersion=0;
   if(!live&&!names.includes(name))name='';
-  let code = read(localStorage, 'friday-code', '') || read(sessionStorage, 'friday-code', '');
+  let code = session.code();
   const savedTonight=read(localStorage,'friday-tonight',[]);
   const savedAttendees=Array.isArray(savedTonight)?[...new Set(savedTonight.filter(person=>typeof person==='string'&&person.trim()&&person.length<=40))]:[];
   let data = {items:[],votes:[],people:[]}, tonight = savedAttendees.length?savedAttendees:null, editing = null, results = [], syncing = false;
@@ -57,7 +58,10 @@
       body:JSON.stringify({p_code:code,p_action:action,p_payload:payload}),signal:AbortSignal.timeout(15000)
     });
     const body = await response.json();
-    if(!response.ok) throw new Error(body.message?.includes('Invalid group code')?'That group code didn’t work.': 'The shared list couldn’t be reached. Please try again.');
+    if(!response.ok){
+      if(body.message?.includes('Invalid group code'))throw new Error('That group code didn’t work.',{cause:'code'});
+      throw new Error('The shared list couldn’t be reached. Please try again.');
+    }
     return body;
   }
   async function load() {
@@ -160,6 +164,11 @@
   }
   function groupProgressDetails(item,key){const record=(data.progress||[]).find(p=>p.item_id===item.id&&p.film===key&&p.name==='Group');return record?watchDetails(record):'';}
   function entryRequired(){return live&&(!groupAuthorized||!name);}
+  function finishEntry(){
+    if(entryRequired()){join();return;}
+    $('#join-dialog').close();
+    session.resume();
+  }
   function join() {
     const needsCode=live&&!groupAuthorized;
     $('#name').value=name;$('#code').value=code;
@@ -385,12 +394,12 @@
       if(live&&!groupAuthorized){
         code=$('#code').value.trim();if(!code)throw new Error('Please enter the group code.');
         const loaded=await rpc('list');if(version!==accessVersion)return;
-        data=loaded;groupAuthorized=true;name='';updatePeople(data.people);rememberCode();join();return;
+        data=loaded;groupAuthorized=true;updatePeople(data.people);rememberCode();render();finishEntry();return;
       }
       const selected=$('#name').value.trim().replace(/\s+/g,' ');
       if(!selected||!names.includes(selected))throw new Error('Please choose your name.');
       editingVote=null;pendingOnly=false;name=selected;localStorage.setItem('friday-name',JSON.stringify(name));
-      if(!data.people.includes(name))data.people.push(name);$('#join-dialog').close();render();
+      if(!data.people.includes(name))data.people.push(name);render();finishEntry();
     }
     catch(error){if(version===accessVersion)$('#join-error').textContent=error.message;}finally{button.disabled=false;}
   });
@@ -707,8 +716,28 @@
   $('#join-dialog').addEventListener('cancel',event=>{if(entryRequired())event.preventDefault();});
   $('#join-dialog').addEventListener('close',()=>{if(entryRequired())join();});
   render();
-  if(live)join();
-  load().then(()=>{if(live){if(entryRequired())join();else $('#join-dialog').close();}}).catch(e=>{groupAuthorized=false;name='';updatePeople([]);render();join();$('#join-error').textContent=e.message;});
+  async function restoreSession(){
+    const status=$('#entry-status'),retry=$('#entry-retry');
+    status.hidden=false;retry.hidden=true;
+    $('#entry-message').textContent='Opening Friday Night…';
+    try{
+      await load();
+      status.hidden=true;
+      finishEntry();
+    }catch(error){
+      if(error.cause==='code'){
+        code='';localStorage.removeItem('friday-code');sessionStorage.removeItem('friday-code');
+        status.hidden=true;join();$('#join-error').textContent=error.message;
+      }else{
+        $('#entry-message').textContent='Couldn’t open Friday Night. Try again.';
+        retry.hidden=false;
+      }
+    }
+  }
+  $('#entry-retry').onclick=restoreSession;
+  if(!live)void load();
+  else if(code)void restoreSession();
+  else join();
   // Refresh between interactions; never repaint an open form or an active write.
-  setInterval(async()=>{if(!live||!code||document.hidden||document.querySelector('dialog[open]')||syncing||document.activeElement?.closest('.card'))return;syncing=true;try{await load();}catch{}finally{syncing=false;}},30000);
+  setInterval(async()=>{if(!live||entryRequired()||document.hidden||document.querySelector('dialog[open]')||syncing||document.activeElement?.closest('.card'))return;syncing=true;try{await load();}catch{}finally{syncing=false;}},30000);
 })();

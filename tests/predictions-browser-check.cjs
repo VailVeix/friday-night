@@ -9,7 +9,7 @@ const profile=path.join(root,'.qa','chrome-predictions-profile');
 const cast=Array.from({length:14},(_,index)=>({id:index===4?'aggy-dune':'queen-'+index,name:index===4?'Aggy Dune':index===3?'A Queen With a Longer Name':'Queen '+(index+1)}));
 const ballots=new Map([['Michelle',{ranking:['aggy-dune','queen-10'],guesses:{'aggy-dune':true}}]]);
 const server=http.createServer(async(req,res)=>{
-  const files=new Set(['predictions.html','predictions.css','predictions.js','site-nav.css','style.css']);
+  const files=new Set(['predictions.html','predictions.css','predictions.js','group-session.js','site-nav.css','style.css']);
   const file=req.url.slice(1);
   if(file==='config.js'){
     res.setHeader('Content-Type','text/javascript');
@@ -71,11 +71,11 @@ let browser,socket;
     throw Error('Timed out: '+expression);
   };
   await call('Emulation.setDeviceMetricsOverride',{width:360,height:640,deviceScaleFactor:1,mobile:true});
+  const base='http://127.0.0.1:'+server.address().port;
+  await call('Page.navigate',{url:base+'/group-session.js'});
+  await waitFor(`location.origin===${JSON.stringify(base)}`);
+  await evaluate(`localStorage.setItem('friday-code',JSON.stringify('test-code'));localStorage.setItem('friday-name',JSON.stringify('Alex'));`);
   await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/predictions.html'});
-  await waitFor('document.querySelector("#predictions-sign-in")?.hidden===false');
-  await evaluate('document.querySelector("#predictions-code").value="test-code"; document.querySelector("#predictions-sign-in button").click()');
-  await waitFor('document.querySelector("#predictions-identity")?.hidden===false');
-  await evaluate('document.querySelector("#predictions-name").value="Alex"; document.querySelector("#predictions-identity button").click()');
   await waitFor('document.querySelector("#predictions-board")?.hidden===false');
   assert.equal(await evaluate('document.querySelectorAll("#prediction-queens input[type=number]").length'),14);
   assert.equal(await evaluate('document.querySelectorAll("#prediction-queens button").length'),14);

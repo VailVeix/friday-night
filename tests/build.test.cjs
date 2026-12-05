@@ -17,10 +17,10 @@ test('publishing requires a backend and rejects privileged keys',()=>{
 });
 test('build includes all public pages and no database files',()=>{
   const result=build({SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'});
-  assert.equal(result.copied.length,15);
+  assert.equal(result.copied.length,16);
   assert.ok(result.copied.some(p=>p.endsWith(require('node:path').join('admin','index.html'))));
   assert.ok(result.copied.some(p=>p.endsWith(require('node:path').join('admin','admin.js'))));
-  for(const asset of ['series.js','site-nav.css','pizza.html','pizza.css','pizza.js','predictions.html','predictions.css','predictions.js']){
+  for(const asset of ['series.js','site-nav.css','group-session.js','pizza.html','pizza.css','pizza.js','predictions.html','predictions.css','predictions.js']){
     assert.ok(result.copied.some(p=>p.endsWith(asset)),asset);
   }
   assert.ok(!result.copied.some(p=>p.endsWith('.sql')));

@@ -21,7 +21,7 @@ if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key) && !legacyAnon) {
 const output = path.join(root, '_site');
 fs.mkdirSync(output, {recursive:true});
 const assets = [
-  'index.html','style.css','app.js','seed.js','series.js','site-nav.css',
+  'index.html','style.css','app.js','seed.js','series.js','site-nav.css','group-session.js',
   'pizza.html','pizza.css','pizza.js',
   'predictions.html','predictions.css','predictions.js'
 ];

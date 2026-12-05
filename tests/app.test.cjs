@@ -29,7 +29,8 @@ function harness(config={}, fetchImpl=async()=>{throw Error('Unexpected network 
     }
     return response;
   };
-  const context=vm.createContext({window:{WATCH_CONFIG:config},document:{querySelector:get,querySelectorAll:s=>s==='[data-type]'?tabs:s==='[data-view]'?views:[],hidden:false,activeElement:null},localStorage,sessionStorage,fetch,AbortSignal,structuredClone,crypto:globalThis.crypto,setInterval:()=>0,setTimeout:()=>0,clearTimeout:()=>{},Blob,URL,console});
+  const context=vm.createContext({window:{WATCH_CONFIG:config},document:{querySelector:get,querySelectorAll:s=>s==='[data-type]'?tabs:s==='[data-view]'?views:[],hidden:false,activeElement:null},location:{search:'',replace(){}},URLSearchParams,localStorage,sessionStorage,fetch,AbortSignal,structuredClone,crypto:globalThis.crypto,setInterval:()=>0,setTimeout:()=>0,clearTimeout:()=>{},Blob,URL,console});
+  vm.runInContext(fs.readFileSync(path.join(root,'group-session.js'),'utf8'),context);
   vm.runInContext(fs.readFileSync(path.join(root,'seed.js'),'utf8'),context);
   vm.runInContext(fs.readFileSync(path.join(root,'series.js'),'utf8'),context);
   // Unit scenarios use actual responses, not the visual sample data.
@@ -518,6 +519,21 @@ test('wrong code keeps the join dialog open without saving credentials',async()=
   await h.join('Alex','wrong-long-group-code');assert.equal(h.get('#join-dialog').open,true);assert.equal(h.sessionStorage.getItem('friday-code'),null);assert.equal(h.localStorage.getItem('friday-code'),null);assert.match(h.get('#join-error').textContent,/didn’t work/);
 });
 
+test('a temporary network failure keeps the saved sign-in and offers a retry',async()=>{
+  const config={supabaseUrl:'https://example.supabase.co',supabasePublishableKey:'public'};
+  let requests=0;
+  const h=harness(config,async()=>{
+    if(++requests===1)throw Error('Offline');
+    return {ok:true,json:async()=>({items:[],votes:[],people:['Alex']})};
+  },null,undefined,{local:{'friday-code':'saved-group-code','friday-name':'Alex'}});
+  await tick();
+  assert.ok(!h.get('#join-dialog').open);
+  assert.equal(h.get('#entry-retry').hidden,false);
+  assert.equal(JSON.parse(h.localStorage.getItem('friday-code')),'saved-group-code');
+  await h.get('#entry-retry').onclick();
+  assert.ok(!h.get('#join-dialog').open);
+  assert.equal(h.get('main').hidden,false);
+});
 test('saved code signs in on a fresh visit and existing tab sessions migrate after verification',async()=>{
   for(const storage of ['local','session']){
     const calls=[];

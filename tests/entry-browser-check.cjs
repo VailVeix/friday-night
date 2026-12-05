@@ -18,7 +18,13 @@ const server=http.createServer(async(req,res)=>{
     if(requested.endsWith('/watch_people')){publicRosterRequests++;return json(403,{});}
     if(requested.endsWith('/metadata'))return json(200,null);
     if(body.p_code!=='test-code')return json(400,{message:'Invalid group code'});
-    if(body.p_action==='list'){listRequests++;return json(200,data);}
+    if(body.p_action==='list'){
+      listRequests++;
+      if(requested.endsWith('/watch_pizza_history'))return json(200,{people,orders:[]});
+      if(requested.endsWith('/predictions_board'))return json(200,{people,season:19,cast:Array.from({length:14},(_,i)=>({id:'queen-'+i,name:'Queen '+i})),ballots:[]});
+      await new Promise(resolve=>setTimeout(resolve,200));
+      return json(200,data);
+    }
     return json(404,{});
   }
   const file=path.resolve(root,'.'+(requested==='/'?'/index.html':requested));
@@ -40,6 +46,14 @@ let chrome,ws;
   const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   const waitFor=async expression=>{for(let i=0;i<80;i++){if(await evaluate(expression))return;await new Promise(r=>setTimeout(r,100));}throw Error('Timed out waiting for '+expression);};
   await call('Runtime.enable');await call('Page.enable');
+  await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+    window.joinPrompts=0;
+    const showModal=HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal=function(){
+      if(this.id==='join-dialog')window.joinPrompts++;
+      return showModal.call(this);
+    };
+  `});
   await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
   const base='http://127.0.0.1:'+server.address().port;
   await call('Page.navigate',{url:base});
@@ -56,6 +70,7 @@ let chrome,ws;
   assert.equal(await evaluate('!!document.querySelector("#join-dialog [data-close]")'),false);
   await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await waitFor('document.querySelector("#join-dialog").open');
   assert.equal(await evaluate('document.querySelector("#join-dialog").open'),true);
   await call('Input.dispatchMouseEvent',{type:'mousePressed',x:5,y:5,button:'left',clickCount:1});
   await call('Input.dispatchMouseEvent',{type:'mouseReleased',x:5,y:5,button:'left',clickCount:1});
@@ -77,14 +92,27 @@ let chrome,ws;
   assert.equal(await evaluate('document.querySelector("#identity").value'),'Alex');
   await evaluate('location.reload()');
   await waitFor('document.querySelector("#identity")?.value==="Alex"&&!document.querySelector("#join-dialog").open');
+  assert.equal(await evaluate('window.joinPrompts'),0,'Remembered sign-in never opens the modal while the code is checked');
   await evaluate('document.querySelector("#forget-device").click()');
   await waitFor('document.querySelector("#join-dialog").open&&document.querySelector("#name").disabled');
   await locked();
   assert.equal(await evaluate('document.querySelector("#name").options.length'),1);
   assert.equal(await evaluate('document.querySelector("#attendees").textContent'),'');
   assert.equal(await evaluate('localStorage.getItem("friday-code")'),null);
+  for(const [destination,ready] of [['pizza','#pizza-workspace'],['predictions','#predictions-board']]){
+    await call('Page.navigate',{url:base+'/'+destination+'.html'});
+    await waitFor(`location.search==='?next=${destination}'&&document.querySelector('#join-dialog')?.open`);
+    await evaluate('document.querySelector("#code").value="test-code";document.querySelector("#join-submit").click()');
+    await waitFor('!document.querySelector("#name").disabled');
+    await evaluate('document.querySelector("#name").value="Alex";document.querySelector("#join-submit").click()');
+    await waitFor(`location.pathname==='/${destination}.html'&&document.querySelector('${ready}')?.hidden===false`);
+    const other=destination==='pizza'?'predictions':'pizza';
+    await evaluate(`document.querySelector('.site-nav a[href="${other}.html"]').click()`);
+    await waitFor(`location.pathname==='/${other}.html'&&document.querySelector('${other==='pizza'?'#pizza-workspace':'#predictions-board'}')?.hidden===false`);
+    await evaluate('localStorage.removeItem("friday-code");localStorage.removeItem("friday-name");sessionStorage.removeItem("friday-code")');
+  }
   await call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
   assert.equal(publicRosterRequests,0);assert.deepEqual(errors,[]);
-  console.log('PASS: code first, hidden roster/list, wrong-code rejection, Escape/backdrop/close protection, name selection, remembered entry, forget-device reset, mobile layout.');
+  console.log('PASS: protected pages, rejected codes, remembered entry without a flash, shared sign-in and return routes, forget-device reset, mobile layout.');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{ws?.close();chrome?.kill();server.close();});

@@ -149,7 +149,6 @@
 .pizza-new-item textarea:only-child { grid-column: 1 / -1; }
 .pizza-new-item button { width: 44px; padding: 0; font-size: 20px; }
 #pizza-add-item { margin-top: 8px; }
-#pizza-identity { display: grid; gap: 6px; max-width: 340px; }
 .pizza-form-error { margin: 8px 0 0; }
 .pizza-form-error:empty, #pizza-status:empty, #pizza-preview-status:empty { display: none; }
 .pizza-empty { margin-top: 0; }

@@ -58,14 +58,6 @@
   margin: 0;
 }
 
-.predictions-sign-in {
-  display: grid;
-  gap: 8px;
-  max-width: 360px;
-}
-
-.predictions-sign-in input,
-.predictions-sign-in select,
 .prediction-queen input {
   min-height: 44px;
   background: #101014;
@@ -73,10 +65,6 @@
   border-radius: 7px;
   font-size: 16px;
   padding: 6px 8px;
-}
-
-.predictions-sign-in button {
-  min-height: 44px;
 }
 
 #predictions-board {

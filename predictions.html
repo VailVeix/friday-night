@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="site-nav.css">
   <link rel="stylesheet" href="predictions.css">
-  <script src="config.js" defer></script>
+  <script src="config.js" defer></script><script src="group-session.js" defer></script>
   <script src="predictions.js" defer></script>
 </head>
 <body>
@@ -30,16 +30,6 @@
       </div>
     </header>
     <p id="predictions-load" role="status">Loading predictions…</p>
-    <form id="predictions-sign-in" class="predictions-sign-in" hidden>
-      <label for="predictions-code">Group code</label>
-      <input id="predictions-code" type="password" autocomplete="off" maxlength="100" required>
-      <button type="submit" class="primary">Continue</button>
-    </form>
-    <form id="predictions-identity" class="predictions-sign-in" hidden>
-      <label for="predictions-name">Choose your name</label>
-      <select id="predictions-name" required></select>
-      <button type="submit" class="primary">Open ballot</button>
-    </form>
     <div id="predictions-board" hidden>
       <a class="predictions-group-jump" href="#group-ballots">See group ballots ↓</a>
       <form id="predictions-ballot" aria-labelledby="your-ballot-title">

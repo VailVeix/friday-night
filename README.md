@@ -56,7 +56,7 @@ The live deployment has the metadata function and TMDB token connected. Line-by-
 - Open a title for details, group watch history, and series checklists. Group and personal series progress are separate. Watched titles have their own view.
 - TV details automatically load seasons and episode names. Choose a season and check episodes for the group or your selected name; counts and the next group episode update as you go. Progress syncs across devices and survives archiving. Episode keys include the TMDB show ID, season, and episode number so title changes do not reset progress. Unmatched shows need **Find a match** first.
 - Everyone with the group code can choose any listed name and edit the list. Names are not separate authenticated accounts.
-- After successful entry, the group code is remembered in this browser across visits. Existing tab sessions are upgraded automatically after verification. Use **? → Forget this device’s name & code** to remove it. The separate admin password is still never saved.
+- Watch list, Pizza, and Drag Race share one sign-in. The browser remembers your group code and name after entry. If you open Pizza or Drag Race before signing in, the sign-in screen sends you back to that page afterward. Use **? → Forget this device’s name & code** on the Watch list to clear the saved sign-in. The separate admin password is never saved.
 - First-time visitors must verify the group code before names appear, then choose their name. Entry cannot be dismissed with Escape or a backdrop click. The list remains hidden until entry is complete. Shared data refreshes every 30 seconds between interactions.
 
 ## Admin and people
